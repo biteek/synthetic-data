@@ -79,14 +79,111 @@ effect is still a result: say so and say why.
 
 ## Meeting 2 — Text-to-image generation
 
-- **Question:**
+- **Question:** How do text-to-image generation settings (prompt complexity, classifier-free guidance, denoising steps, and sampling scheduler) affect synthetic Egyptian Mau image quality and downstream classifier recall compared with the Meeting 1 real-data baselines?
 - **Setting changed in each pool (one at a time):**
+  All Meeting 2 pools share `sd15`, `size=512`, `seed=1000`, `count=110`, and the default negative prompt, varying **one** parameter relative to **`m2-base`**:
+  - **`m2-base`** (base pool): 4 varied descriptive prompts (`silver Egyptian Mau ... wooden floor`, `bronze spotted ... garden`, `silver tabby ... sofa`, `spotted grey ... windowsill`), `guidance=7.5`, `steps=30`, `scheduler=dpm` (`110/110` usable).
+  - **Prompt axis:** [`pool-mau-basic`](pools/pool-mau-basic/pool.json) (trained in `runs/exp-synthetic-basic`) uses 1 simple prompt (`"a photo of an Egyptian Mau cat"`) with all other settings identical to `m2-base` (`110/110` usable).
+  - **Guidance axis:** `m2-guidance-2` (`--guidance 2`, `110/110` usable) and `m2-guidance-15` (`--guidance 15`, `110/110` usable).
+  - **Steps axis:** `m2-steps-5` (`--steps 5`, `110/110` usable) and `m2-steps-10` (`--steps 10`, `110/110` usable).
+  - **Scheduler axis:** `m2-scheduler-euler` (`--scheduler euler`, `110/110` usable) and `m2-scheduler-ddim` (`--scheduler ddim`, `109/110` usable; `m2-scheduler-ddim-0072` flagged `safety_blocked`).
 - **Commands:**
-- **Contact sheets:** (good and bad images, with the failure types you name)
-- **Results on validation:** (table and plot)
+  ```bash
+  # Base pool (4 varied prompts, sd15 defaults: guidance=7.5, steps=30, scheduler=dpm)
+  uv run synth-generate --name m2-base \
+    --prompt "a candid photograph of a silver Egyptian Mau cat with small dark spots and green eyes sitting on a wooden floor indoors, natural window light" \
+    --prompt "a photo of a bronze spotted Egyptian Mau cat standing on grass in a sunlit garden, full body" \
+    --prompt "a portrait photograph of a silver tabby Egyptian Mau cat with gooseberry green eyes resting on a sofa, shallow depth of field" \
+    --prompt "a realistic photo of an Egyptian Mau cat with a spotted grey coat lounging on a windowsill, soft daylight"
+  uv run synth-train --name m2-base --method synthetic --pool m2-base \
+    --tag prompt=varied --tag guidance=7.5 --tag steps=30 --tag scheduler=dpm --tag model=sd15
+
+  # Single-setting ablations (same 4 prompts, changing one flag at a time)
+  uv run synth-generate --name m2-steps-5 --steps 5 --prompt ...
+  uv run synth-train --name m2-steps-5 --method synthetic --pool m2-steps-5 --tag prompt=varied --tag guidance=7.5 --tag steps=5 --tag scheduler=dpm --tag model=sd15
+
+  uv run synth-generate --name m2-steps-10 --steps 10 --prompt ...
+  uv run synth-train --name m2-steps-10 --method synthetic --pool m2-steps-10 --tag prompt=varied --tag guidance=7.5 --tag steps=10 --tag scheduler=dpm --tag model=sd15
+
+  uv run synth-generate --name m2-guidance-2 --guidance 2 --prompt ...
+  uv run synth-train --name m2-guidance-2 --method synthetic --pool m2-guidance-2 --tag prompt=varied --tag guidance=2 --tag steps=30 --tag scheduler=dpm --tag model=sd15
+
+  uv run synth-generate --name m2-guidance-15 --guidance 15 --prompt ...
+  uv run synth-train --name m2-guidance-15 --method synthetic --pool m2-guidance-15 --tag prompt=varied --tag guidance=15 --tag steps=30 --tag scheduler=dpm --tag model=sd15
+
+  uv run synth-generate --name m2-scheduler-euler --scheduler euler --prompt ...
+  uv run synth-train --name m2-scheduler-euler --method synthetic --pool m2-scheduler-euler --tag prompt=varied --tag guidance=7.5 --tag steps=30 --tag scheduler=euler --tag model=sd15
+
+  uv run synth-generate --name m2-scheduler-ddim --scheduler ddim --prompt ...
+  uv run synth-train --name m2-scheduler-ddim --method synthetic --pool m2-scheduler-ddim --tag prompt=varied --tag guidance=7.5 --tag steps=30 --tag scheduler=ddim --tag model=sd15
+
+  # Test chosen pool
+  uv run synth-test --run m2-scheduler-ddim
+  ```
+- **Contact sheets:**
+  - [`pools/m2-base/contact-sheet.jpg`](pools/m2-base/contact-sheet.jpg) | [`pools/pool-mau-basic/contact-sheet.jpg`](pools/pool-mau-basic/contact-sheet.jpg)
+  - [`pools/m2-steps-5/contact-sheet.jpg`](pools/m2-steps-5/contact-sheet.jpg) | [`pools/m2-steps-10/contact-sheet.jpg`](pools/m2-steps-10/contact-sheet.jpg)
+  - [`pools/m2-guidance-2/contact-sheet.jpg`](pools/m2-guidance-2/contact-sheet.jpg) | [`pools/m2-guidance-15/contact-sheet.jpg`](pools/m2-guidance-15/contact-sheet.jpg)
+  - [`pools/m2-scheduler-euler/contact-sheet.jpg`](pools/m2-scheduler-euler/contact-sheet.jpg) | [`pools/m2-scheduler-ddim/contact-sheet.jpg`](pools/m2-scheduler-ddim/contact-sheet.jpg)
+
+  ![Same Seed Across Settings](evidence/m2_seed_comparison_grid.png)
+  ![Observed Failure Modes](evidence/m2_failure_examples.png)
+
+  **Failure types observed across the contact sheets:**
+  1. **Wrong breed / Bengal rosettes:** The `"bronze spotted ... garden"` prompt repeatedly pushed SD 1.5 toward large Bengal/Serval rosettes and elongated torsos (e.g., `m2-base-0001`, `#13`, `#17`, `#21`).
+  2. **Wrong coat pattern (mackerel/zebra stripes):** Including `"silver tabby"` in the sofa prompt caused striped tabby/zebra coats instead of small Egyptian Mau spots (e.g., `m2-base-0018`, `#2`).
+  3. **Impossible / collapsed anatomy & color artifacts (low steps):** At `steps=5`, images are under-denoised with melted/headless bodies (`m2-steps-5-0015`, `#6`, `#18`), pinched necks (`#21`), neon purple/green color artifacts and extra tails (`m2-steps-5-0017`). At `steps=10`, compositions converge toward `m2-base` with softer fur/spot edges (`#8`, `#20`).
+  4. **Breed drift & facial collapse (low guidance):** At `guidance=2`, backgrounds look candid and natural, but loose prompt adherence produces non-Mau breeds—fluffy brown longhair with collapsed face (`m2-guidance-2-0016`), ginger back (`#11`), mackerel tabby (`#18`)—and merged limbs (`#4`, `#6`, `#19`).
+  5. **Over-saturation & prompt literalism (high guidance):** At `guidance=15`, colors and spots become hyper-contrasty and CGI-like (`#1`, `#10`, `#14`), and `"Egyptian"` literally triggers a Giza pyramid outside the window (`m2-guidance-15-0003`).
+  6. **Scheduler local artifacts & safety blocks:** `m2-scheduler-ddim` mirrors `m2-base` globally, with occasional merged hindquarters/extra tail (`m2-scheduler-ddim-0017`) and 1 black safety-blocked attempt (`m2-scheduler-ddim-0072`, seed 1072), which the manifest logs as `safety_blocked` and `pools.usable()` skips cleanly.
+  7. **Repeated poses & extreme crops:** Across pools, `"sofa"` prompts produce tight eye/nose close-ups (`#10`, `#14`, `#22`) and `"windowsill"` prompts repeat similar window-frame silhouettes (`#7`, `#15`, `#19`).
+
+- **Results on validation:**
+
+  | Run | Changed Setting | Seed 0 | Seed 1 | Seed 2 | Seed 3 | Seed 4 | **Mau Recall (Mean ± SD)** | **Macro-F1 (Mean ± SD)** | **Accuracy** |
+  | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+  | `m1-real` | Imbalanced baseline | 0.450 | 0.500 | 0.450 | 0.400 | 0.600 | 0.480 ± 0.076 | 0.8583 ± 0.0121 | 0.8650 |
+  | `m1-oversample` | Real oversampling | 0.650 | 0.600 | 0.650 | 0.750 | 0.700 | 0.670 ± 0.057 | 0.8905 ± 0.0126 | 0.8925 |
+  | `m1-augment` | Real augmentation | 0.700 | 0.600 | 0.650 | 0.750 | 0.750 | 0.690 ± 0.065 | 0.8919 ± 0.0153 | 0.8938 |
+  | `exp-synthetic-basic` | `prompt=basic` (1 prompt) | 0.800 | 0.750 | 0.750 | 0.850 | 0.800 | 0.790 ± 0.042 | 0.9060 ± 0.0116 | 0.9062 |
+  | **`m2-base`** | Base (4 varied prompts) | 0.700 | 0.750 | 0.800 | 0.850 | 0.800 | 0.780 ± 0.057 | 0.9032 ± 0.0094 | 0.9038 |
+  | `m2-steps-5` | `steps=5` | 0.750 | 0.750 | 0.800 | 0.850 | 0.800 | 0.790 ± 0.042 | 0.9018 ± 0.0069 | 0.9025 |
+  | `m2-steps-10` | `steps=10` | 0.700 | 0.750 | 0.800 | 0.850 | 0.800 | 0.780 ± 0.057 | 0.9008 ± 0.0074 | 0.9012 |
+  | `m2-guidance-2` | `guidance=2` | 0.800 | 0.800 | 0.800 | 0.850 | 0.850 | **0.820 ± 0.027** | 0.9007 ± 0.0080 | 0.9012 |
+  | `m2-guidance-15` | `guidance=15` | 0.700 | 0.750 | 0.750 | 0.800 | 0.750 | 0.750 ± 0.035 | 0.8968 ± 0.0057 | 0.8975 |
+  | `m2-scheduler-euler` | `scheduler=euler` | 0.700 | 0.750 | 0.800 | 0.850 | 0.800 | 0.780 ± 0.057 | 0.9020 ± 0.0072 | 0.9025 |
+  | **`m2-scheduler-ddim`** | **`scheduler=ddim` (Chosen)** | 0.850 | 0.750 | 0.800 | 0.900 | 0.800 | **0.820 ± 0.057** | **0.9083 ± 0.0095** | **0.9088** |
+
+  ![Validation Overview](evidence/m2_all_pools_val.png)
+  ![Single-Setting Sweeps](evidence/m2_sweeps.png)
+
 - **What I see:**
+  1. **Every synthetic T2I pool beats all Meeting 1 real-data baselines:** Even the weakest T2I run (`m2-guidance-15` at 75.0%) outperforms `m1-augment` (69.0%) by +6.0 pp on validation Mau recall, confirming that genuinely novel synthetic poses, viewpoints, and backgrounds overcome the 15-photo diversity bottleneck.
+  2. **Visual plausibility $\neq$ classifier usefulness (Guidance & Steps surprises):**
+     - **Guidance sweep (`2` → `7.5` → `15`)** shows a strict monotonic drop in Egyptian Mau recall: `82.0%` → `78.0%` → `75.0%`. High CFG (`15`) looks crisper to a human observer, yet exaggerates hyper-saturated Bengal-like rosettes and synthetic textures that pull the training distribution away from real Oxford-IIIT Pet photos. Conversely, `guidance=2` looks messy and anatomically broken on the contact sheet, yet preserves natural, un-exaggerated lighting and fur textures that boost Mau recall to `82.0%`—at the hidden cost of dragging **Bengal** validation recall down to `77.0%` (vs `83.0%` in `m2-base`) because loose non-Mau coats blur the Mau–Bengal boundary.
+     - **Steps sweep (`5` → `10` → `30`)** is surprisingly flat (`79.0%` → `78.0%` → `78.0%`; Macro-F1 `0.9018` → `0.9008` → `0.9032`). Even severely under-denoised 5-step images still give EfficientNet-B0 useful coarse spotted-cat color/texture statistics, though Macro-F1 peaks at 30 steps.
+  3. **Prompt complexity (`simple` vs `4 varied`):** `exp-synthetic-basic` (`pool-mau-basic`, 1 simple prompt) slightly edges out `m2-base` (`79.0%` vs `78.0%` recall; `0.9060` vs `0.9032` Macro-F1). Writing `"bronze spotted"` and `"silver tabby"` in `m2-base` inadvertently injected Bengal rosettes and striped tabbies that diluted breed specificity.
+  4. **Scheduler (`dpm` vs `euler` vs `ddim`):** `euler` produces identical per-seed Mau recall to `dpm` (`78.0%`), whereas **`ddim`** reaches **`82.0%` Mau recall** while keeping **Bengal recall at `82.0%`** and achieving the **highest Macro-F1 (`0.9083`) and Accuracy (`90.88%`)** of all 11 runs.
+
 - **Pool I take forward, and why:**
+  I take **`m2-scheduler-ddim`** forward. Both `m2-scheduler-ddim` and `m2-guidance-2` tie for the highest validation Egyptian Mau recall (`82.0%`, +13.0 pp over `m1-augment`). However, looking beyond Mau recall alone:
+  - `m2-guidance-2` achieves `82.0%` Mau recall by over-predicting Egyptian Mau on visually similar spotted cats, dropping validation **Bengal recall to `77.0%`** (`-6.0 pp` vs `m2-base`) and Macro-F1 to `0.9007`, consistent with its heavy breed drift on the contact sheet (`#11`, `#16`, `#18`).
+  - `m2-scheduler-ddim` achieves **`82.0%` Mau recall** *without* sacrificing majority breeds (Bengal `82.0%`, Birman `91.0%`, Bombay `99.0%`, Russian Blue `100.0%`), yielding the best overall **Macro-F1 (`0.9083 ± 0.0095`)** and **Accuracy (`90.88%`)**, while keeping mostly coherent feline anatomy and spotted coats on its contact sheet.
+
 - **Its test result, compared with the baselines:**
+
+  | Run | Test Mau Recall (Mean ± SD) | Test Macro-F1 (Mean ± SD) | Test Accuracy (Mean ± SD) | Total Mau Errors / 150 | Error Breakdown |
+  | :--- | :---: | :---: | :---: | :---: | :--- |
+  | `m1-real` | 0.507 ± 0.080 (50.7%) | 0.8576 ± 0.0094 | 86.33% ± 0.80% | 74 | Bengal 45, Russian Blue 25, Abyssinian 4 |
+  | `m1-oversample` | 0.687 ± 0.018 (68.7%) | 0.8798 ± 0.0099 | 88.08% ± 1.00% | 47 | Bengal 20, Russian Blue 20, Abyssinian 6, Siamese 1 |
+  | `m1-augment` | 0.707 ± 0.055 (70.7%) | 0.8789 ± 0.0122 | 88.00% ± 1.16% | 44 | Bengal 20, Russian Blue 16, Abyssinian 7, Siamese 1 |
+  | **`m2-scheduler-ddim`** | **0.773 ± 0.028 (77.3%)** | **0.8951 ± 0.0102** | **89.50% ± 0.99%** | **34** | **Bengal 21, Russian Blue 8, Abyssinian 5, Siamese 0** |
+
+  *(Per-seed test Mau recall for `m2-scheduler-ddim`: `0.800, 0.767, 0.767, 0.800, 0.733`; per-seed Macro-F1: `0.900, 0.891, 0.900, 0.905, 0.879`.)*
+
+  ![Meeting 2 Test vs Baselines](evidence/m2_test_vs_baselines.png)
+
+  On the held-out test set, `m2-scheduler-ddim` improves Egyptian Mau recall by **+6.7 pp** over `m1-augment` (`77.3%` vs `70.7%`), **+8.7 pp** over `m1-oversample` (`68.7%`), and **+26.7 pp** over `m1-real` (`50.7%`), with half the seed-to-seed variance of `m1-augment` (`±2.8%` vs `±5.5%`) and higher overall Macro-F1 (`0.8951` vs `0.8789`). Notably, misclassifications as **Russian Blue** drop in half (`16 → 8`), while misclassifications as **Bengal** remain unchanged (`20 → 21`)—confirming that silver-coat prompts helped separate Mau from Russian Blue, whereas Bengal-like rosettes from the `"bronze spotted"` prompt left the Mau–Bengal boundary unresolved (motivating photo-conditioned generation in Meeting 3).
 
 ## Meeting 3 — Generation from training photos
 
