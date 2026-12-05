@@ -189,11 +189,93 @@ effect is still a result: say so and say why.
 
 - **Question:** How close to the real photos should the synthetic images be?
 - **img2img strength values and IP-Adapter scale values tried:**
+  All Meeting 3 pools use the 15 Egyptian Mau training photos in turn (`7` or `8` images per source across 110 attempts, `seed=1000`), paired with the `ddim` scheduler and the same 4 varied prompts carried forward from `m2-scheduler-ddim`:
+  - **`img2img` sweep (`--mode img2img --scheduler ddim`):**
+    - `m3-strength-0.3`: `strength=0.3`, `effective_steps=9` (`110/110` usable)
+    - `m3-strength-0.5`: `strength=0.5`, `effective_steps=15` (`110/110` usable)
+    - `m3-strength-0.7`: `strength=0.7`, `effective_steps=21` (`110/110` usable)
+    - `m3-strength-0.9`: `strength=0.9`, `effective_steps=27` (`110/110` usable)
+  - **`ip-adapter` sweep (`--mode ip-adapter --scheduler ddim`):**
+    - `m3-ip-0.3`: `ip_adapter_scale=0.3`, `effective_steps=30` (`110/110` usable)
+    - `m3-ip-0.5`: `ip_adapter_scale=0.5`, `effective_steps=30` (`110/110` usable)
+    - `m3-ip-0.7`: `ip_adapter_scale=0.7`, `effective_steps=30` (`110/110` usable)
+    - `m3-ip-1.0`: `ip_adapter_scale=1.0`, `effective_steps=30` (`107/110` usable; `m3-ip-1.0-0044`, `0083`, `0089` flagged `safety_blocked`)
 - **Commands:**
+  ```bash
+  # img2img sweep (strength in 0.3, 0.5, 0.7, 0.9; same 4 prompts and --scheduler ddim)
+  uv run synth-generate --name m3-strength-0.3 --mode img2img --strength 0.3 --scheduler ddim --prompt ...
+  uv run synth-train --name m3-strength-0.3 --method synthetic --pool m3-strength-0.3 --tag mode=img2img --tag strength=0.3 --tag scheduler=ddim --tag prompt=varied
+
+  uv run synth-generate --name m3-strength-0.5 --mode img2img --strength 0.5 --scheduler ddim --prompt ...
+  uv run synth-train --name m3-strength-0.5 --method synthetic --pool m3-strength-0.5 --tag mode=img2img --tag strength=0.5 --tag scheduler=ddim --tag prompt=varied
+
+  uv run synth-generate --name m3-strength-0.7 --mode img2img --strength 0.7 --scheduler ddim --prompt ...
+  uv run synth-train --name m3-strength-0.7 --method synthetic --pool m3-strength-0.7 --tag mode=img2img --tag strength=0.7 --tag scheduler=ddim --tag prompt=varied
+
+  uv run synth-generate --name m3-strength-0.9 --mode img2img --strength 0.9 --scheduler ddim --prompt ...
+  uv run synth-train --name m3-strength-0.9 --method synthetic --pool m3-strength-0.9 --tag mode=img2img --tag strength=0.9 --tag scheduler=ddim --tag prompt=varied
+
+  # IP-Adapter sweep (scale in 0.3, 0.5, 0.7, 1.0; same 4 prompts and --scheduler ddim)
+  uv run synth-generate --name m3-ip-0.3 --mode ip-adapter --ip-adapter-scale 0.3 --scheduler ddim --prompt ...
+  uv run synth-train --name m3-ip-0.3 --method synthetic --pool m3-ip-0.3 --tag mode=ip-adapter --tag ip_adapter_scale=0.3 --tag scheduler=ddim --tag prompt=varied
+
+  uv run synth-generate --name m3-ip-0.5 --mode ip-adapter --ip-adapter-scale 0.5 --scheduler ddim --prompt ...
+  uv run synth-train --name m3-ip-0.5 --method synthetic --pool m3-ip-0.5 --tag mode=ip-adapter --tag ip_adapter_scale=0.5 --tag scheduler=ddim --tag prompt=varied
+
+  uv run synth-generate --name m3-ip-0.7 --mode ip-adapter --ip-adapter-scale 0.7 --scheduler ddim --prompt ...
+  uv run synth-train --name m3-ip-0.7 --method synthetic --pool m3-ip-0.7 --tag mode=ip-adapter --tag ip_adapter_scale=0.7 --tag scheduler=ddim --tag prompt=varied
+
+  uv run synth-generate --name m3-ip-1.0 --mode ip-adapter --ip-adapter-scale 1.0 --scheduler ddim --prompt ...
+  uv run synth-train --name m3-ip-1.0 --method synthetic --pool m3-ip-1.0 --tag mode=ip-adapter --tag ip_adapter_scale=1.0 --tag scheduler=ddim --tag prompt=varied
+
+  # Test best run of each mode
+  uv run synth-test --run m3-strength-0.9
+  uv run synth-test --run m3-ip-0.3
+  ```
 - **Contact sheets:**
+  - `img2img`: [`pools/m3-strength-0.3/contact-sheet.jpg`](pools/m3-strength-0.3/contact-sheet.jpg) | [`pools/m3-strength-0.5/contact-sheet.jpg`](pools/m3-strength-0.5/contact-sheet.jpg) | [`pools/m3-strength-0.7/contact-sheet.jpg`](pools/m3-strength-0.7/contact-sheet.jpg) | [`pools/m3-strength-0.9/contact-sheet.jpg`](pools/m3-strength-0.9/contact-sheet.jpg)
+  - `ip-adapter`: [`pools/m3-ip-0.3/contact-sheet.jpg`](pools/m3-ip-0.3/contact-sheet.jpg) | [`pools/m3-ip-0.5/contact-sheet.jpg`](pools/m3-ip-0.5/contact-sheet.jpg) | [`pools/m3-ip-0.7/contact-sheet.jpg`](pools/m3-ip-0.7/contact-sheet.jpg) | [`pools/m3-ip-1.0/contact-sheet.jpg`](pools/m3-ip-1.0/contact-sheet.jpg)
+
+  ![Closeness to Training Photos](evidence/m3_proximity_grid.png)
+
 - **Results on validation:**
-- **What I see:**
+
+  | Run | Mode / Setting | Seed 0 | Seed 1 | Seed 2 | Seed 3 | Seed 4 | **Mau Recall (Mean ± SD)** | **Macro-F1 (Mean ± SD)** | **Accuracy** |
+  | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+  | `m1-real` | Imbalanced baseline | 0.450 | 0.500 | 0.450 | 0.400 | 0.600 | 0.480 ± 0.076 | 0.8583 ± 0.0121 | 0.8650 |
+  | `m1-augment` | Real augmentation | 0.700 | 0.600 | 0.650 | 0.750 | 0.750 | 0.690 ± 0.065 | 0.8919 ± 0.0153 | 0.8938 |
+  | `m2-scheduler-ddim` | M2 T2I (`ddim`) | 0.850 | 0.750 | 0.800 | 0.900 | 0.800 | **0.820 ± 0.057** | **0.9083 ± 0.0095** | **0.9088** |
+  | `m3-strength-0.3` | `img2img` (`strength=0.3`) | 0.750 | 0.650 | 0.700 | 0.750 | 0.750 | 0.720 ± 0.045 | 0.8927 ± 0.0104 | 0.8938 |
+  | `m3-strength-0.5` | `img2img` (`strength=0.5`) | 0.850 | 0.650 | 0.700 | 0.800 | 0.800 | 0.760 ± 0.082 | 0.8980 ± 0.0143 | 0.8988 |
+  | `m3-strength-0.7` | `img2img` (`strength=0.7`) | 0.800 | 0.750 | 0.700 | 0.800 | 0.800 | 0.770 ± 0.045 | **0.9032 ± 0.0123** | **0.9038** |
+  | **`m3-strength-0.9`** | **`img2img` (`strength=0.9`, Best img2img)** | 0.800 | 0.750 | 0.700 | 0.900 | 0.750 | **0.780 ± 0.076** | 0.9005 ± 0.0117 | 0.9012 |
+  | **`m3-ip-0.3`** | **`ip-adapter` (`scale=0.3`, Best IP-Adapter)** | 0.750 | 0.700 | 0.700 | 0.850 | 0.700 | **0.740 ± 0.065** | **0.8977 ± 0.0081** | **0.8988** |
+  | `m3-ip-0.5` | `ip-adapter` (`scale=0.5`) | 0.800 | 0.650 | 0.650 | 0.800 | 0.750 | 0.730 ± 0.076 | 0.8977 ± 0.0119 | 0.8988 |
+  | `m3-ip-0.7` | `ip-adapter` (`scale=0.7`) | 0.700 | 0.650 | 0.650 | 0.800 | 0.750 | 0.710 ± 0.065 | 0.8926 ± 0.0112 | 0.8937 |
+  | `m3-ip-1.0` | `ip-adapter` (`scale=1.0`) | 0.700 | 0.650 | 0.650 | 0.800 | 0.750 | 0.710 ± 0.065 | 0.8965 ± 0.0116 | 0.8975 |
+
+  ![Meeting 3 Sweeps](evidence/m3_sweeps.png)
+
+- **What I see (how close to the real photos synthetic images should be):**
+  Across both sweeps, **images that stay close to the 15 training photos help far less than images that synthesize genuinely new poses and backgrounds**. In `img2img`, low strength (`0.3`, `0.5`) produces near-copies that preserve the exact camera framing, plain studio backdrops, and even non-breed artifacts like the photographer's signature (`m3-strength-0.3-0005`, `m3-strength-0.5-0005` copying `©Chanan`, and `#2`/`#17` copying `Helms`), yielding only `72.0%`–`76.0%` validation Mau recall—barely above `m1-augment` (`69.0%`). Raising `strength` to `0.7`–`0.9` overwrites the source backgrounds and signatures (occasionally fighting the source pose, e.g. the detached tail in `m3-strength-0.7-0016` or floating tail in `m3-strength-0.7-0007`), climbing monotonically to `77.0%` (`strength=0.7`, highest `img2img` Macro-F1 `0.9032`) and `78.0%` (`strength=0.9`), still trailing unconditioned Meeting 2 T2I (`82.0%`). In `ip-adapter`, the opposite direction confirms the exact same principle: light conditioning (`scale=0.3`, `m3-ip-0.3-0019`) generates fresh windowsill/room/garden scenes and poses while keeping silver-spotted coats (`74.0%`), whereas increasing scale to `0.7`–`1.0` (`m3-ip-1.0-0019`) collapses generations back into repetitive upright studio profiles on flat backdrops (`#4`, `#5`, `#7`, `#8`, `#9`, `#11`, `#19`, `#20`, `#23`) and drops recall down to `71.0%` (plus 3 `safety_blocked` attempts at `scale=1.0`). Thus, anchoring too closely to 15 training photos—whether in pixel space (`img2img` low strength) or CLIP reference space (`ip-adapter` high scale)—starves the classifier of the pose and scene diversity it actually needs.
+
 - **Best run of each mode, and its test result:**
+  Selected on validation: **`m3-strength-0.9`** (best `img2img` Mau recall `78.0%`, with `m3-strength-0.7` a close runner-up at `77.0%` / `0.9032` Macro-F1) and **`m3-ip-0.3`** (best `ip-adapter` Mau recall `74.0%` and Macro-F1 `0.8977`).
+
+  | Run | Test Mau Recall (Mean ± SD) | Test Macro-F1 (Mean ± SD) | Test Accuracy (Mean ± SD) | Total Mau Errors / 150 | Error Breakdown |
+  | :--- | :---: | :---: | :---: | :---: | :--- |
+  | `m1-real` | 0.507 ± 0.080 (50.7%) | 0.8576 ± 0.0094 | 86.33% ± 0.80% | 74 | Bengal 45, Russian Blue 25, Abyssinian 4 |
+  | `m1-oversample` | 0.687 ± 0.018 (68.7%) | 0.8798 ± 0.0099 | 88.08% ± 1.00% | 47 | Bengal 20, Russian Blue 20, Abyssinian 6, Siamese 1 |
+  | `m1-augment` | 0.707 ± 0.055 (70.7%) | 0.8789 ± 0.0122 | 88.00% ± 1.16% | 44 | Bengal 20, Russian Blue 16, Abyssinian 7, Siamese 1 |
+  | `m2-scheduler-ddim` | **0.773 ± 0.028 (77.3%)** | **0.8951 ± 0.0102** | **89.50% ± 0.99%** | **34** | Bengal 21, Russian Blue 8, Abyssinian 5, Siamese 0 |
+  | **`m3-strength-0.9`** | 0.760 ± 0.028 (76.0%) | 0.8917 ± 0.0107 | 89.17% ± 1.06% | 36 | Bengal 19, Russian Blue 10, Abyssinian 7, Siamese 0 |
+  | **`m3-ip-0.3`** | 0.753 ± 0.030 (75.3%) | 0.8864 ± 0.0090 | 88.67% ± 0.90% | 37 | Bengal 19, Russian Blue 11, Abyssinian 6, Siamese 1 |
+
+  *(Per-seed test Mau recall: `m3-strength-0.9` = `0.800, 0.733, 0.767, 0.733, 0.767`; `m3-ip-0.3` = `0.800, 0.767, 0.733, 0.733, 0.733`.)*
+
+  ![Meeting 3 Test Evaluation](evidence/m3_test_vs_m1_m2.png)
+
+  Both photo-conditioned runs beat all Meeting 1 baselines on test (+4.7 to +5.3 pp Mau recall over `m1-augment`, with half the seed variance `±2.8–3.0%`), and preserve the exact validation ranking (`m2-scheduler-ddim` > `m3-strength-0.9` > `m3-ip-0.3` > `m1-augment`). Notably, `m3-strength-0.9` and `m3-ip-0.3` slightly trim Bengal errors (`21 → 19`), but still trail `m2-scheduler-ddim` overall (`76.0%` / `75.3%` vs `77.3%`) because conditioning on the 15 photos narrows background and pose novelty.
 
 ## Meeting 4 — Editing training photos
 

@@ -1,0 +1,46 @@
+{
+  "mode": "ip-adapter",
+  "model": "sd15",
+  "repo": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+  "revision": "451f4fe16113bff5a5d2269ed5ad43b0592e9a14",
+  "variant": "fp16",
+  "adapter": {
+    "repo": "h94/IP-Adapter",
+    "subfolder": "models",
+    "weight_name": "ip-adapter_sd15.safetensors",
+    "revision": "018e402774aeeddd60609b4ecdb7e298259dc729"
+  },
+  "scheduler": "ddim",
+  "prompts": [
+    "a candid photograph of a silver Egyptian Mau cat with small dark spots and green eyes sitting on a wooden floor indoors, natural window light",
+    "a photo of a bronze spotted Egyptian Mau cat standing on grass in a sunlit garden, full body",
+    "a portrait photograph of a silver tabby Egyptian Mau cat with gooseberry green eyes resting on a sofa, shallow depth of field",
+    "a realistic photo of an Egyptian Mau cat with a spotted grey coat lounging on a windowsill, soft daylight"
+  ],
+  "negative_prompt": "illustration, painting, cartoon, text, watermark, multiple cats, deformed animal, extra limbs",
+  "steps": 30,
+  "guidance": 7.5,
+  "strength": null,
+  "ip_adapter_scale": 0.3,
+  "outpaint_scale": null,
+  "seed": 1000,
+  "size": 512,
+  "sources": [
+    "Egyptian_Mau_104",
+    "Egyptian_Mau_117",
+    "Egyptian_Mau_119",
+    "Egyptian_Mau_121",
+    "Egyptian_Mau_123",
+    "Egyptian_Mau_124",
+    "Egyptian_Mau_134",
+    "Egyptian_Mau_144",
+    "Egyptian_Mau_147",
+    "Egyptian_Mau_153",
+    "Egyptian_Mau_154",
+    "Egyptian_Mau_160",
+    "Egyptian_Mau_165",
+    "Egyptian_Mau_190",
+    "Egyptian_Mau_192"
+  ],
+  "skipped_sources": []
+}

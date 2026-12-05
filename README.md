@@ -79,10 +79,15 @@
 
 ## Meeting 3 — Generation from Training Photos
 
-*(Upcoming)*
-
-- **Objective:** Evaluate `img2img` (denoising strength sweep) and `ip-adapter` (scale sweep) conditioned on the 15 Egyptian Mau training images.
-- **Status:** To be completed.
+- **Objective:** Evaluate `img2img` (`strength` in `0.3, 0.5, 0.7, 0.9`) and `ip-adapter` (`ip_adapter_scale` in `0.3, 0.5, 0.7, 1.0`) conditioned on the 15 Egyptian Mau training images using `ddim` and the Meeting 2 prompts.
+- **Pools & Runs:**
+  - `img2img`: `m3-strength-0.3`, `m3-strength-0.5`, `m3-strength-0.7`, **`m3-strength-0.9`** (best `img2img`)
+  - `ip-adapter`: **`m3-ip-0.3`** (best `ip-adapter`), `m3-ip-0.5`, `m3-ip-0.7`, `m3-ip-1.0`
+- **Summary of Results (5 Seeds):**
+  - Validation sweeps move in opposite directions that tell the same story: `img2img` rises as it moves *away* from the photos (`72.0% → 76.0% → 77.0% → 78.0%`), while `ip-adapter` drops as conditioning gets stronger (`74.0% → 73.0% → 71.0% → 71.0%`), both trailing unconditioned T2I (`m2-scheduler-ddim`, `82.0%`).
+  - Test (`m3-strength-0.9`): **76.0% ± 2.8%** Mau recall, **0.8917 ± 0.0107** Macro-F1, **89.17% ± 1.06%** Accuracy (`36/150` Mau errors).
+  - Test (`m3-ip-0.3`): **75.3% ± 3.0%** Mau recall, **0.8864 ± 0.0090** Macro-F1, **88.67% ± 0.90%** Accuracy (`37/150` Mau errors).
+- **Evidence & Plots:** [`evidence/m3_sweeps.png`](evidence/m3_sweeps.png), [`evidence/m3_proximity_grid.png`](evidence/m3_proximity_grid.png), [`evidence/m3_test_vs_m1_m2.png`](evidence/m3_test_vs_m1_m2.png). Full analysis in [`EXPERIMENTS.md`](EXPERIMENTS.md).
 
 ---
 
