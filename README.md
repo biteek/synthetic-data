@@ -93,19 +93,25 @@
 
 ## Meeting 4 — Editing Training Photos
 
-*(Upcoming)*
-
-- **Objective:** Evaluate cat inpainting with diverse backgrounds versus outpainting (varying zoom/scale).
-- **Status:** To be completed.
+- **Objective:** Evaluate cat-preserving background `inpaint` (1 scene shortcut `m4-background-one` vs 6 varied scenes `m4-backgrounds`, across the 14 valid sources) and `outpaint` scale sweep (`1.25`, `1.5`, `2.0`).
+- **Summary of Results (5 Seeds):**
+  - Validation: `m4-background-one` (`67.0%`, `0.8788` Macro-F1) exposes a single-background shortcut; `m4-backgrounds` reaches **`71.0%`** (`0.8779` Macro-F1); `outpaint` drops monotonically (`67.0% → 65.0% → 62.0%`).
+  - Test (`m4-backgrounds`): **73.3% ± 5.3%** Mau recall, **0.8761 ± 0.0148** Macro-F1 (`40/150` errors).
+  - Test (`m4-outpaint-1.25`): **66.7% ± 4.7%** Mau recall, **0.8745 ± 0.0144** Macro-F1 (`50/150` errors).
+- **Evidence & Plots:** [`evidence/m4_val_comparison.png`](evidence/m4_val_comparison.png), [`evidence/m4_failure_examples.png`](evidence/m4_failure_examples.png).
 
 ---
 
 ## Final Comparison
 
-*(To be compiled after completion of Meetings 1–4)*
-
-- Comparative ranking across all methods on validation and test splits.
-- Final recommendation on synthetic data utility.
+- **Ranking Held 100% on Held-Out Test Set (5 Seeds):**
+  - `m2-scheduler-ddim` (**77.3% ± 2.8%** Mau recall, **0.8951** Macro-F1, **+8.7 pp** vs `m1-oversample`, **+6.7 pp** vs `m1-augment`)
+  - > `m3-strength-0.9` (**76.0% ± 2.8%**, `0.8917`)
+  - > `m3-ip-0.3` (**75.3% ± 3.0%**, `0.8864`)
+  - > `m4-backgrounds` (**73.3% ± 5.3%**, `0.8761`)
+  - > `m1-augment` (`70.7% ± 5.5%`, `0.8789`) > `m1-oversample` (`68.7% ± 1.8%`, `0.8798`) > `m4-outpaint-1.25` (`66.7% ± 4.7%`, `0.8745`) > `m1-real` (`50.7% ± 8.0%`, `0.8576`).
+- **Recommendation:** **Use** T2I synthetic data (`m2-scheduler-ddim`, ~6 min/pool on RTX 4060, 1/110 blocked) with prompt refinement to avoid Bengal/tabby rosette triggers. Full analysis in [`EXPERIMENTS.md`](EXPERIMENTS.md) and [`report.pdf`](report.pdf).
+- **Evidence Plot:** [`evidence/final_test_comparison.png`](evidence/final_test_comparison.png).
 
 ---
 
@@ -114,19 +120,25 @@
 All environments and dependencies are managed via `uv`:
 
 ```bash
-# 1. Run unit tests
+# 1. Run unit tests and lint
 uv run pytest
+uv run ruff check
 
-# 2. Reproduce Meeting 1 training runs (5 seeds each)
+# 2. Reproduce Meeting 1 baselines (5 seeds each)
 uv run synth-train --name m1-real --method real
 uv run synth-train --name m1-oversample --method oversample
 uv run synth-train --name m1-augment --method augment
+uv run synth-test --run m1-real && uv run synth-test --run m1-oversample && uv run synth-test --run m1-augment
 
-# 3. Evaluate models on test set
-uv run synth-test --run m1-real
-uv run synth-test --run m1-oversample
-uv run synth-test --run m1-augment
+# 3. Reproduce best Meeting 2-4 pools (see EXPERIMENTS.md for all sweep commands)
+uv run synth-generate --name m2-scheduler-ddim --scheduler ddim --prompt ...
+uv run synth-train --name m2-scheduler-ddim --method synthetic --pool m2-scheduler-ddim --tag prompt=varied --tag guidance=7.5 --tag steps=30 --tag scheduler=ddim --tag model=sd15
+uv run synth-test --run m2-scheduler-ddim
 
-# 4. Re-generate Meeting 1 evidence plots
-python generate_m1_plots.py
+# 4. Re-generate evidence plots and technical report
+uv run python generate_m1_plots.py
+uv run python generate_m2_plots.py
+uv run python generate_m3_plots.py
+uv run python generate_m4_and_final_plots.py
+uv run python generate_report.py
 ```

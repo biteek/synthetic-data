@@ -281,15 +281,117 @@ effect is still a result: say so and say why.
 
 - **Question:** Does the classifier need new cats or new backgrounds?
 - **Background prompts and outpainting scales tried:**
+  All Meeting 4 pools use `stable-diffusion-v1-5/stable-diffusion-inpainting` with `--scheduler ddim`, `steps=30`, `guidance=7.5`, `count=110`, `seed=1000`:
+  - **Inpainting (`--mode inpaint`, 14 source photos; `Egyptian_Mau_165` automatically skipped because its trimap marks no cat):**
+    - `m4-background-one`: 1 single background prompt (`"a candid photograph of an Egyptian Mau cat on a wooden park bench surrounded by autumn orange leaves"`, `110/110` usable) to test background shortcuts.
+    - `m4-backgrounds`: 6 varied realistic indoor/outdoor background prompts (wooden floor indoors, sunlit garden grass, beige fabric sofa, stone windowsill, patterned living-room carpet, patio tiles; `110/110` usable).
+  - **Outpainting (`--mode outpaint`, all 15 training photos, same 6 varied prompts):**
+    - `m4-outpaint-1.25`: `--outpaint-scale 1.25` (`108/110` usable; `0022`, `0052` `safety_blocked`).
+    - `m4-outpaint-1.5`: `--outpaint-scale 1.5` (`109/110` usable; `0052` `safety_blocked`).
+    - `m4-outpaint-2.0`: `--outpaint-scale 2.0` (`110/110` usable).
 - **Commands:**
+  ```bash
+  # Inpainting: single background shortcut test vs 6 varied backgrounds
+  uv run synth-generate --name m4-background-one --mode inpaint --scheduler ddim \
+    --prompt "a candid photograph of an Egyptian Mau cat on a wooden park bench surrounded by autumn orange leaves"
+  uv run synth-train --name m4-background-one --method synthetic --pool m4-background-one \
+    --tag mode=inpaint --tag backgrounds=one --tag scheduler=ddim
+
+  uv run synth-generate --name m4-backgrounds --mode inpaint --scheduler ddim --prompt ... # 6 scenes
+  uv run synth-train --name m4-backgrounds --method synthetic --pool m4-backgrounds \
+    --tag mode=inpaint --tag backgrounds=varied --tag scheduler=ddim
+
+  # Outpainting scale sweep (1.25, 1.5, 2.0) with same 6 scenes
+  uv run synth-generate --name m4-outpaint-1.25 --mode outpaint --outpaint-scale 1.25 --scheduler ddim --prompt ...
+  uv run synth-train --name m4-outpaint-1.25 --method synthetic --pool m4-outpaint-1.25 \
+    --tag mode=outpaint --tag outpaint_scale=1.25 --tag scheduler=ddim
+
+  uv run synth-generate --name m4-outpaint-1.5 --mode outpaint --outpaint-scale 1.5 --scheduler ddim --prompt ...
+  uv run synth-train --name m4-outpaint-1.5 --method synthetic --pool m4-outpaint-1.5 \
+    --tag mode=outpaint --tag outpaint_scale=1.5 --tag scheduler=ddim
+
+  uv run synth-generate --name m4-outpaint-2.0 --mode outpaint --outpaint-scale 2.0 --scheduler ddim --prompt ...
+  uv run synth-train --name m4-outpaint-2.0 --method synthetic --pool m4-outpaint-2.0 \
+    --tag mode=outpaint --tag outpaint_scale=2.0 --tag scheduler=ddim
+
+  # Test best run of each mode
+  uv run synth-test --run m4-backgrounds
+  uv run synth-test --run m4-outpaint-1.25
+  ```
 - **Contact sheets:**
+  - Inpainting: [`pools/m4-background-one/contact-sheet.jpg`](pools/m4-background-one/contact-sheet.jpg) | [`pools/m4-backgrounds/contact-sheet.jpg`](pools/m4-backgrounds/contact-sheet.jpg)
+  - Outpainting: [`pools/m4-outpaint-1.25/contact-sheet.jpg`](pools/m4-outpaint-1.25/contact-sheet.jpg) | [`pools/m4-outpaint-1.5/contact-sheet.jpg`](pools/m4-outpaint-1.5/contact-sheet.jpg) | [`pools/m4-outpaint-2.0/contact-sheet.jpg`](pools/m4-outpaint-2.0/contact-sheet.jpg)
+
+  ![Meeting 4 Editing Failure Modes](evidence/m4_failure_examples.png)
+
+  **Contact-sheet observations & editing failure modes:**
+  - **Cat pixels preserved (inpaint):** On both `m4-background-one` and `m4-backgrounds`, the cat pixels match the real source photo exactly (while studio backdrops and signatures like `©Chanan` / `Helms` are painted over).
+  - **Inpainting failures:**
+    1. *Hallucinated extra cat / body extension:* On unusual poses or edge-cropped sources (`Egyptian_Mau_144` `#7`/`#21` and `Egyptian_Mau_147` `#8`/`#22`), the model fills empty surround around the curved back with a second spotted cat torso (`m4-backgrounds-0007`).
+    2. *Monochrome background bleed:* Greyscale-toned studio cats pull the surrounding scene into black-and-white (`m4-backgrounds-0018`).
+    3. *Unsupported limbs & mask halos:* Dangling paws or tails fuse into awkward planks/grass (`m4-background-one-0001`), and trimap neck gaps create soft collar halos (`#0`, `#2`, `#16`).
+  - **Outpainting failures:**
+    1. *Picture-frame & sticker borders:* Around studio backdrops (`#2`, `#4`, `#5`, `#7`, `#8`, `#14`, `#17`, `#19`, `#20`, `#22`), SD inpainting treats the shrunken square as a framed print, painting ornate frames (`m4-outpaint-1.25-0004`) or framed canvases lying on grass (`m4-outpaint-2.0-0007`), while keeping original signatures inside the pasted square.
+    2. *Safety blocks:* `2/110` (`0022`, `0052`) in `m4-outpaint-1.25` and `1/110` (`0052`) in `m4-outpaint-1.5` came back black (`safety_blocked`).
+
 - **Results on validation:**
+
+  | Run | Mode / Setting | Seed 0 | Seed 1 | Seed 2 | Seed 3 | Seed 4 | **Mau Recall (Mean ± SD)** | **Macro-F1 (Mean ± SD)** | **Accuracy** |
+  | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+  | `m1-real` | Imbalanced baseline | 0.450 | 0.500 | 0.450 | 0.400 | 0.600 | 0.480 ± 0.076 | 0.8583 ± 0.0121 | 0.8650 |
+  | `m1-oversample` | Real oversampling | 0.650 | 0.600 | 0.650 | 0.750 | 0.700 | 0.670 ± 0.057 | 0.8905 ± 0.0126 | 0.8925 |
+  | `m1-augment` | Real augmentation | 0.700 | 0.600 | 0.650 | 0.750 | 0.750 | 0.690 ± 0.065 | 0.8919 ± 0.0153 | 0.8938 |
+  | `m2-scheduler-ddim` | M2 T2I (`ddim`) | 0.850 | 0.750 | 0.800 | 0.900 | 0.800 | **0.820 ± 0.057** | **0.9083 ± 0.0095** | **0.9088** |
+  | `m3-strength-0.9` | M3 `img2img` (`0.9`) | 0.800 | 0.750 | 0.700 | 0.900 | 0.750 | 0.780 ± 0.076 | 0.9005 ± 0.0117 | 0.9012 |
+  | `m4-background-one` | `inpaint` (1 scene) | 0.700 | 0.550 | 0.700 | 0.700 | 0.700 | 0.670 ± 0.067 | 0.8788 ± 0.0121 | 0.8812 |
+  | **`m4-backgrounds`** | **`inpaint` (6 scenes, Best inpaint)** | 0.750 | 0.650 | 0.700 | 0.700 | 0.750 | **0.710 ± 0.042** | 0.8779 ± 0.0098 | 0.8800 |
+  | **`m4-outpaint-1.25`** | **`outpaint` (`1.25x`, Best outpaint)** | 0.650 | 0.600 | 0.650 | 0.750 | 0.700 | **0.670 ± 0.057** | **0.8853 ± 0.0106** | **0.8875** |
+  | `m4-outpaint-1.5` | `outpaint` (`1.5x`) | 0.650 | 0.500 | 0.600 | 0.750 | 0.750 | 0.650 ± 0.106 | 0.8835 ± 0.0201 | 0.8863 |
+  | `m4-outpaint-2.0` | `outpaint` (`2.0x`) | 0.600 | 0.550 | 0.600 | 0.650 | 0.700 | 0.620 ± 0.057 | 0.8793 ± 0.0110 | 0.8825 |
+
+  ![Meeting 4 Validation Comparison](evidence/m4_val_comparison.png)
+
 - **What I see:**
+  1. **Single-background shortcut confirmed:** Inpainting all 110 images onto the same orange autumn-leaf bench (`m4-background-one`) drops validation recall to `67.0%` (identical to `m1-oversample`, with Macro-F1 dropping from `0.8905` to `0.8788`), because the model latches onto the shared background as a spurious cue. Cycling 6 varied scenes (`m4-backgrounds`) removes the shortcut and recovers +4.0 pp (`71.0%`), though Macro-F1 stays at `0.8779`.
+  2. **Outpainting degrades monotonically with scale:** Zooming out (`1.25x → 1.5x → 2.0x`) drops validation Mau recall monotonically (`67.0% → 65.0% → 62.0%`), performing worse than simple oversampling (`67.0%`). Shrinking the cat leaves fewer cat pixels inside the 224×224 classifier crop while adding distracting picture-frame borders around studio portraits.
+  3. **New cats beat new backgrounds by a wide margin:** Even with 6 diverse backgrounds (`71.0%`), keeping the same 14 cats barely outperforms `m1-augment` (`69.0%`) and trails generating genuinely new cats (`m2-scheduler-ddim` `82.0%`, `m3-strength-0.9` `78.0%`) by 7–11 pp.
+
 - **Best run of each mode, and its test result:**
+  Selected on validation: **`m4-backgrounds`** (best inpainted: `71.0%`) and **`m4-outpaint-1.25`** (best outpainted: `67.0%`, `0.8853` Macro-F1).
+  - **`m4-backgrounds` (test):** Mau recall `0.733 ± 0.053` (`73.3%`; seeds: `0.800, 0.667, 0.700, 0.733, 0.767`), Macro-F1 `0.8761 ± 0.0148`, Accuracy `87.67%` (`40/150` Mau errors: Bengal 19, Russian Blue 12, Abyssinian 8, Siamese 1).
+  - **`m4-outpaint-1.25` (test):** Mau recall `0.667 ± 0.047` (`66.7%`; seeds: `0.667, 0.600, 0.667, 0.733, 0.667`), Macro-F1 `0.8745 ± 0.0144`, Accuracy `87.58%` (`50/150` Mau errors: Russian Blue 22, Bengal 19, Abyssinian 8, Siamese 1).
 
 ## Final comparison
 
 - **Runs chosen in Meetings 1–4:**
-- **Results:** (your table and plot of their `test-results.json`)
+  - **Meeting 1 (Real baselines):** `m1-real` (imbalanced), `m1-oversample` (real oversampling), `m1-augment` (classical augmentation)
+  - **Meeting 2 (Text-to-image):** `m2-scheduler-ddim` (`sd15`, 4 varied prompts, `guidance=7.5`, `steps=30`, `scheduler=ddim`)
+  - **Meeting 3 (Photo-conditioned):** `m3-strength-0.9` (`img2img`, `strength=0.9`, `ddim`) and `m3-ip-0.3` (`ip-adapter`, `scale=0.3`, `ddim`)
+  - **Meeting 4 (Photo editing):** `m4-backgrounds` (`inpaint`, 6 scenes, `ddim`) and `m4-outpaint-1.25` (`outpaint`, `scale=1.25`, `ddim`)
+
+- **Results:** (from `runs/*/test-results.json`, `runs/*/seed-*/test-predictions.csv`, and `pools/*/manifest.jsonl`)
+
+  | Chosen Run | Val Mau Recall | Test Mau Recall (Mean ± SD) | Test Macro-F1 (Mean ± SD) | Test Accuracy | Δ Test vs Oversample [min, max] | Δ Test vs Augment [min, max] | Gen Cost (Time / Blocked) |
+  | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+  | `m1-real` | 48.0% ± 7.6% | 50.7% ± 8.0% | 0.8576 ± 0.0094 | 86.33% | −18.0 pp [−26.7, −6.7] | −20.0 pp [−33.3, −10.0] | 0 min / — |
+  | `m1-oversample` | 67.0% ± 5.7% | 68.7% ± 1.8% | 0.8798 ± 0.0099 | 88.08% | 0.0 pp | −2.0 pp [−6.7, +3.3] | 0 min / — |
+  | `m1-augment` | 69.0% ± 6.5% | 70.7% ± 5.5% | 0.8789 ± 0.0122 | 88.00% | +2.0 pp [−3.3, +6.7] | 0.0 pp | 0 min / — |
+  | **`m2-scheduler-ddim`** | **82.0% ± 5.7%** | **77.3% ± 2.8%** | **0.8951 ± 0.0102** | **89.50%** | **+8.7 pp [+3.3, +13.3]** | **+6.7 pp [0.0, +13.3]** | 5.97 min / 1/110 |
+  | `m3-strength-0.9` | 78.0% ± 7.6% | 76.0% ± 2.8% | 0.8917 ± 0.0107 | 89.17% | +7.3 pp [+3.3, +13.3] | +5.3 pp [−3.3, +10.0] | 5.42 min / 0/110 |
+  | `m3-ip-0.3` | 74.0% ± 6.5% | 75.3% ± 3.0% | 0.8864 ± 0.0090 | 88.67% | +6.7 pp [+3.3, +13.3] | +4.7 pp [−3.3, +13.3] | 5.99 min / 0/110 |
+  | `m4-backgrounds` | 71.0% ± 4.2% | 73.3% ± 5.3% | 0.8761 ± 0.0148 | 87.67% | +4.7 pp [0.0, +13.3] | +2.7 pp [−3.3, +6.7] | 5.92 min / 0/110 |
+  | `m4-outpaint-1.25` | 67.0% ± 5.7% | 66.7% ± 4.7% | 0.8745 ± 0.0144 | 87.58% | −2.0 pp [−6.7, +3.3] | −4.0 pp [−6.7, 0.0] | 5.92 min / 2/110 |
+
+  ![Final Comparison Across Meetings 1-4](evidence/final_test_comparison.png)
+
 - **Did the validation ranking hold on the test photos?**
-- **Recommendation:** use, revise, or reject synthetic data for this task.
+  **Yes—the complete validation ranking held identically on the held-out test photos:**
+  `m2-scheduler-ddim` (`77.3%`) > `m3-strength-0.9` (`76.0%`) > `m3-ip-0.3` (`75.3%`) > `m4-backgrounds` (`73.3%`) > `m1-augment` (`70.7%`) > `m1-oversample` (`68.7%`) > `m4-outpaint-1.25` (`66.7%`) > `m1-real` (`50.7%`).
+  The only nuance is that `m4-backgrounds` scored slightly higher on test Mau recall (`73.3%`) than validation (`71.0%`), yet its test Macro-F1 (`0.8761`) still remained lower than both `m1-oversample` (`0.8798`) and `m1-augment` (`0.8789`), confirming that changing backgrounds alone slightly compromises precision on other breeds.
+
+- **Recommendation:** **Use synthetic data (specifically unconditioned text-to-image `m2-scheduler-ddim`, paired with prompt revision for Bengal-prone prompts).**
+  1. *Does any synthetic method beat oversampling and augmentation on the test photos?* **Yes.** `m2-scheduler-ddim` outperforms `m1-oversample` on **all 5 seeds** (`+3.3` to `+13.3 pp`, mean `+8.7 pp`) and beats or ties `m1-augment` on **all 5 seeds** (`0.0` to `+13.3 pp`, mean `+6.7 pp`), while cutting seed-to-seed SD in half (`±2.8%` vs `±5.5%`) and lifting overall 8-breed Macro-F1 to `0.8951` (vs `0.8798` / `0.8789`). `m3-strength-0.9` (`+7.3 pp` vs oversampling) and `m3-ip-0.3` (`+6.7 pp`) also consistently beat oversampling on every seed, whereas `m4-outpaint-1.25` underperforms (`−2.0 pp`).
+  2. *Which generation setting mattered most in Meeting 2, and why?* **Guidance scale** (`82.0% → 78.0% → 75.0%` from CFG `2` to `15`) and **scheduler** (`ddim` `82.0%` vs `dpm`/`euler` `78.0%`). High CFG makes images look crisper to humans yet amplifies Bengal rosettes, zebra stripes, and literal pyramids, pulling synthetic images away from real Oxford-IIIT Pet photos; `ddim` matches the top `82.0%` Mau recall while preserving Bengal precision (`0.9083` val Macro-F1).
+  3. *How close to the real photos should synthetic images be?* **Far enough to generate genuinely novel poses, camera angles, and scenes.** Near-copies (`img2img` `0.3`–`0.5`, `ip-adapter` `0.7`–`1.0`) recycle the same 15 poses, studio backdrops, and even photographer signatures (`©Chanan`, `Helms`), yielding only `71%`–`76%` val recall. Performance rises monotonically as `img2img` moves away (`0.3 → 0.9`) and as `ip-adapter` weakens (`1.0 → 0.3`), peaking in unconditioned T2I (`m2-scheduler-ddim`).
+  4. *Does the classifier need new cats or new backgrounds?* **New cats.** Keeping the real cat pixels while varying 6 backgrounds (`m4-backgrounds`, `73.3%` test recall, `0.8761` Macro-F1) or zooming out (`m4-outpaint-1.25`, `66.7%`) lags far behind generating new Egyptian Mau instances (`m2-scheduler-ddim`, `77.3%`, `0.8951` Macro-F1). Meanwhile, single-background inpainting (`m4-background-one`, `67.0%` val) creates a destructive background shortcut.
+  5. *Cost & remaining limitation:* Generating 110 images takes **~5.4–6.0 minutes** on an RTX 4060 Laptop GPU (~3.2 GB VRAM), with **0–2% safety-checker blocks** (`1/110` in `m2-scheduler-ddim`, `2/110` in `m4-outpaint-1.25`, `3/110` in `m3-ip-1.0`). Even in `m2-scheduler-ddim`, Russian Blue test errors dropped by half (`16 → 8`) while Bengal errors remained flat (`20 → 21`) due to the `"bronze spotted"` prompt producing Bengal-like rosettes—so adopting T2I in production should revise prompts to avoid Bengal/tabby triggers.
