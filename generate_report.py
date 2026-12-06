@@ -153,24 +153,25 @@ def build_report() -> None:
         y = draw_para(
             fig,
             y,
-            "oversample() distributes repeats evenly (3-4x across the 15 photos). "
-            "augment() applies per-epoch RandomRotation(15 deg), "
-            "RandomPerspective(0.2, p=0.5), and ColorJitter(0.2). Oversampling "
-            "lifts Egyptian Mau test recall by +18.0 pp (50.7% -> 68.7%), whereas "
-            "classical augmentation adds only +2.0 pp (70.7%) with identical "
-            "Macro-F1 (0.8789 vs 0.8798): pixel transforms cannot synthesize new "
-            "poses, viewpoints, or lighting, so the CNN memorizes 15 individuals.",
+            "oversample() repeats the 15 photos evenly (3-4 extra copies + shuffle; "
+            "all runs also receive RandomResizedCrop, HorizontalFlip, and ColorJitter "
+            "in train.py). Initial m1-augment added Rotation(15), Perspective(0.2), "
+            "and a second ColorJitter(hue=0.05), adding just +2.0 pp over oversampling "
+            "(69.0% val; 70.7% test). Replacing stacked hue jitter and black corners "
+            "with neutral-filled RandomAffine + autocontrast/sharpness/blur "
+            "(m1-augment-v2, current balance.py) lifted val recall to 72.0% ± 2.7% SD "
+            "(val F1 0.8953), yet remained capped by recycling the same 15 cats.",
         )
 
         draw_table(
             fig,
-            [0.06, 0.535, 0.88, 0.115],
+            [0.06, 0.492, 0.88, 0.13],
             [
                 "Baseline Run",
-                "Val Mau Recall",
-                "Test Mau Recall",
+                "Val Mau (±SD)",
+                "Test Mau (±SD)",
                 "Test Macro-F1",
-                "Test Accuracy",
+                "Test Acc",
                 "Test Mau Errors / 150",
             ],
             [
@@ -191,23 +192,32 @@ def build_report() -> None:
                     "47 (Bengal 20, R.Blue 20)",
                 ],
                 [
-                    "m1-augment",
+                    "m1-augment (v1)",
                     "69.0% ± 6.5%",
                     "70.7% ± 5.5%",
                     "0.8789 ± 0.0122",
                     "88.00%",
                     "44 (Bengal 20, R.Blue 16)",
                 ],
+                [
+                    "m1-augment-v2",
+                    "72.0% ± 2.7%",
+                    "val-only",
+                    "val F1: 0.8953",
+                    "val: 89.62%",
+                    "not tested (v1 already tested)",
+                ],
             ],
-            col_widths=[0.16, 0.14, 0.15, 0.17, 0.12, 0.26],
+            col_widths=[0.16, 0.14, 0.14, 0.17, 0.12, 0.27],
+            font_size=7.3,
         )
 
         draw_image(
             fig,
-            [0.07, 0.06, 0.86, 0.44],
+            [0.07, 0.058, 0.86, 0.405],
             "evidence/m1_mau_recall.png",
             "Figure 1: Meeting 1 Egyptian Mau validation and test recall "
-            "across real-data baselines (5 seeds).",
+            "(Mean ± 1 SD across 5 seeds).",
         )
         footer(fig, 1)
         pdf.savefig(fig)

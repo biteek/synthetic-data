@@ -13,7 +13,7 @@
   - **Train:** `70` photos per majority breed, **`15` Egyptian Mau** photos (`+55` budget added by every method).
   - **Evaluation:** Fixed `160` validation photos (`20`/breed) for all pool/parameter choices; fixed `240` test photos (`30`/breed) run **once** per selected method with `synth-test`.
   - **Classifier & seeds:** `EfficientNet-B0`, 8 epochs, **5 seeds (`0–4`)** per run. Each synthetic pool has `110` attempts (`seed 1000+i`); each training seed draws a random `55` usable images.
-- **Meeting 1 baseline ceiling:** Oversampling lifts test Mau recall from `50.7%` (`m1-real`) to `68.7%`, and classical augmentation (`m1-augment`) reaches `70.7%` (`0.8789` Macro-F1). Pixel transforms cannot create new poses, viewpoints, or lighting.
+- **Meeting 1 baseline ceiling:** Oversampling lifts test Mau recall from `50.7%` (`m1-real`) to `68.7%`, and classical augmentation (`m1-augment`) reaches `70.7%` (`0.8789` Macro-F1; `69.0% ± 6.5%` SD on validation). Refining `augment()` to avoid stacked hue jitter and black rotation corners (`m1-augment-v2`) lifts validation recall to `72.0% ± 2.7%` SD (`0.8953` Macro-F1), yet still hits a ceiling because affine/focus transforms cannot create new poses, viewpoints, or cats.
 
 ### 2. Generation Methods & Failure Modes Found (2 min)
 - **Meeting 2 (Text-to-Image, SD 1.5):** Base pool `m2-base` (`4` varied prompts, `guidance=7.5`, `steps=30`, `dpm`) plus single-setting ablations (`prompt`, `guidance 2/7.5/15`, `steps 5/10/30`, `dpm/euler/ddim`).

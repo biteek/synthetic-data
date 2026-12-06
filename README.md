@@ -35,20 +35,22 @@
 
 - **Objective:** Evaluate how classical imbalance countermeasures (oversampling and label-preserving data augmentation) impact Egyptian Mau recall compared to imbalanced training data.
 - **Implemented Code:**
-  - `oversample()` in [`src/synthdata/balance.py`](src/synthdata/balance.py): Distributes repeated samples uniformly across the 15 minority photos to reach the 55-sample budget.
-  - `augment()` in [`src/synthdata/balance.py`](src/synthdata/balance.py): Stochastic spatial rotations, perspective shifts, and color jitter applied dynamically per epoch.
-- **Completed Runs:**
-  - `runs/m1-real/` (imbalanced baseline, 15 real Egyptian Mau training photos)
+  - `oversample()` in [`src/synthdata/balance.py`](src/synthdata/balance.py): Repeats the 15 minority photos 3 full times (`45`) plus `rng.sample(minority_photos, 10)` and `rng.shuffle()` to reach the 55-sample budget reproducibly.
+  - `augment()` in [`src/synthdata/balance.py`](src/synthdata/balance.py): Runs before `train.TRAIN_TRANSFORM` (`RandomResizedCrop`, `RandomHorizontalFlip`, `ColorJitter(0.15)`) on the 55 added copies (`train.even_order`). Initial `m1-augment` used `RandomRotation(15)`, `RandomPerspective(0.2, p=0.5)`, and `ColorJitter(0.2, 0.2, 0.2, 0.05)`; updated `m1-augment-v2` (current `balance.py`) drops stacked hue/color jitter and black corners in favor of neutral-filled `RandomAffine` (`20°`, shift `0.08`, scale `0.85–1.15`, shear `8`, `fill=128`), `RandomAutocontrast(0.3)`, `RandomAdjustSharpness(1.8, p=0.3)`, and `GaussianBlur` (`p=0.25`).
+- **Completed Runs (`Mean ± SD` = sample standard deviation across 5 seeds):**
+  - `runs/m1-real/` (imbalanced baseline, 15 real Egyptian Mau training photos; duplicate `runs/baseline-real` removed)
   - `runs/m1-oversample/` (oversampling +55 photos)
-  - `runs/m1-augment/` (data augmentation +55 photos)
+  - `runs/m1-augment/` (v1 augmentation +55 photos, tested)
+  - `runs/m1-augment-v2/` (v2 augmentation +55 photos, validation-only ablation)
 
-### Summary of Results (5 Seeds)
+### Summary of Results (5 Seeds, Mean ± SD)
 
 | Run | Validation Mau Recall | Test Mau Recall | Test Macro-F1 (All 8 Breeds) | Test Accuracy |
 | :--- | :---: | :---: | :---: | :---: |
 | `m1-real` | 48.0% ± 7.6% | 50.7% ± 8.0% | 0.8576 ± 0.0094 | 86.33% ± 0.80% |
 | `m1-oversample` | 67.0% ± 5.7% | 68.67% ± 1.8% | 0.8798 ± 0.0099 | 88.08% ± 1.00% |
-| `m1-augment` | 69.0% ± 6.5% | 70.67% ± 5.5% | 0.8789 ± 0.0122 | 88.00% ± 1.16% |
+| `m1-augment` (v1) | 69.0% ± 6.5% | 70.67% ± 5.5% | 0.8789 ± 0.0122 | 88.00% ± 1.16% |
+| `m1-augment-v2` | 72.0% ± 2.7% | *(val only)* | *(val Macro-F1: 0.8953 ± 0.0073)* | *(val Acc: 89.62%)* |
 
 ### Key Evidence & Charts (in [`evidence/`](evidence/))
 
@@ -58,8 +60,8 @@
 - [`evidence/m1_mau_misclassifications.png`](evidence/m1_mau_misclassifications.png): Error destination breakdown (Bengal, Russian Blue, Abyssinian).
 
 ### Key Takeaway
-> **Oversampling significantly improves recall (+18.0 pp on test), whereas data augmentation provides virtually no additional benefit over simple oversampling (+2.0 pp recall, identical macro-F1).**  
-> *Why:* Pixel-level perturbations (rotations, crops, jitter) cannot synthesize novel cat poses, backgrounds, or lighting conditions. The model still repeatedly overfits the same 15 underlying cats. Full commentary in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+> **Oversampling lifts test recall by +18.0 pp, while tuning classical augmentation (`m1-augment` 69.0% → `m1-augment-v2` 72.0% ± 2.7% SD on validation) yields a modest gain by avoiding stacked hue jitter, yet still hits a ~72% ceiling.**  
+> *Why:* `train.TRAIN_TRANSFORM` already applies crops, horizontal flips, and color jitter to every run; adding affine/focus perturbations in `augment()` still recycles the exact same 15 underlying cats and cannot synthesize novel feline poses, backgrounds, or viewpoints. Full commentary in [`EXPERIMENTS.md`](EXPERIMENTS.md).
 
 ---
 
@@ -127,7 +129,7 @@ uv run ruff check
 # 2. Reproduce Meeting 1 baselines (5 seeds each)
 uv run synth-train --name m1-real --method real
 uv run synth-train --name m1-oversample --method oversample
-uv run synth-train --name m1-augment --method augment
+uv run synth-train --name m1-augment-v2 --method augment --tag aug=v2
 uv run synth-test --run m1-real && uv run synth-test --run m1-oversample && uv run synth-test --run m1-augment
 
 # 3. Reproduce best Meeting 2-4 pools (see EXPERIMENTS.md for all sweep commands)

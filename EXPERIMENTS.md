@@ -10,56 +10,57 @@ effect is still a result: say so and say why.
 - **Question:** How much do oversampling and ordinary augmentation help Egyptian
   Mau recall compared with the imbalanced data?
 - **How `oversample()` works:**
-  `oversample(minority_photos, budget, rng)` calculates how many full passes of the 15 Egyptian Mau training photos fit into the 55-sample budget (`budget // 15 = 3` full passes = 45 photos). It then takes the remainder (`budget % 15 = 10` photos) via `rng.sample(minority_photos, remainder)` so that every photo is repeated either 3 or 4 times (max difference $\le 1$). Finally, it shuffles the list using `rng.shuffle()`. This distributes duplicates as evenly as possible across the training set while remaining strictly reproducible per seed.
-- **How `augment()` works, and why these transforms:**
-  `augment(image)` applies label-preserving photometric and spatial transformations on PIL images using `torchvision.transforms.Compose`:
-  - `transforms.RandomRotation(degrees=15)`: introduces small angular variations mimicking head/body orientation changes without breaking horizontal upright priors.
-  - `transforms.RandomPerspective(distortion_scale=0.2, p=0.5)`: simulates slight camera angle and depth changes.
-  - `transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.05)`: simulates lighting variations and camera sensor shifts while keeping the coat color and spotted pattern recognisably feline.
-  The training loader calls this dynamically per epoch for every augmented example.
+  `oversample(minority_photos, budget, rng)` in [`src/synthdata/balance.py`](src/synthdata/balance.py) computes `full_repeats = budget // len(minority_photos)` (`55 // 15 = 3`, giving 45 names via `list(minority_photos) * 3`) and `remainder = budget % len(minority_photos)` (`55 % 15 = 10`). When `remainder > 0`, it appends `rng.sample(minority_photos, remainder)` (10 distinct photos drawn without replacement) so 10 photos are added 4 times and 5 photos are added 3 times (maximum count difference $\le 1$; combined with the 15 original training entries in `train.py`, each photo appears 4 or 5 times per epoch). Finally, `rng.shuffle(chosen)` randomizes the order reproducibly from `rng`. *(Note: an early duplicate run directory `runs/baseline-real`, identical to `runs/m1-real`, was removed so only `m1-real` represents `--method real`.)*
+- **How `augment()` works, how it interacts with `train.py`, and the augmentation change tested:**
+  In [`src/synthdata/train.py`](src/synthdata/train.py), **every** training image across all methods (`real`, `oversample`, `augment`, `synthetic`) already passes through `TRAIN_TRANSFORM`: `RandomResizedCrop(224, scale=(0.75, 1.0))`, `RandomHorizontalFlip()`, `ColorJitter(brightness=0.15, contrast=0.15, saturation=0.15)`, `ToTensor()`, and ImageNet normalization. When `--method augment` is selected, `train.added_examples()` chooses the 55 added minority copies via `even_order(minority, budget, rng)` (tagged `kind="augment"`, leaving the original 15 minority photos as `kind="real"`) and applies `balance.augment(image.copy())` **before** `TRAIN_TRANSFORM` on every epoch:
+  - **Initial augmentation (`m1-augment`, v1):** Applied `RandomRotation(degrees=15)`, `RandomPerspective(distortion_scale=0.2, p=0.5)`, and `ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.05)` before `TRAIN_TRANSFORM`. Because `TRAIN_TRANSFORM` already jitters brightness/contrast/saturation, v1 stacked a second color jitter (including `hue=0.05`, which shifts silver/bronze coat tones) and introduced solid black border corners (`fill=0`) from rotation and perspective warps.
+  - **Modified augmentation (`m1-augment-v2`, current [`src/synthdata/balance.py`](src/synthdata/balance.py)):** Changed `AUGMENT_TRANSFORMS` once to drop the stacked hue/color jitter and black corners, replacing v1 with:
+    - `transforms.RandomAffine(degrees=20, translate=(0.08, 0.08), scale=(0.85, 1.15), shear=8, fill=128)`: wider tilt, shift, zoom, and shear using neutral mid-grey border fill (`128`) while preserving PIL image dimensions.
+    - `transforms.RandomAutocontrast(p=0.3)` and `transforms.RandomAdjustSharpness(sharpness_factor=1.8, p=0.3)`: simulate lighting contrast and camera-sensor sharpness differences without shifting coat hue.
+    - `transforms.RandomApply([transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 0.8))], p=0.25)`: simulates mild out-of-focus candid shots.
 - **Commands:**
   ```bash
-  # Training on 5 seeds
+  # Training baselines on 5 seeds (0-4); spread reported below is sample standard deviation (SD)
   uv run synth-train --name m1-real --method real
   uv run synth-train --name m1-oversample --method oversample
-  uv run synth-train --name m1-augment --method augment
+  uv run synth-train --name m1-augment --method augment          # v1 augmentation
+  uv run synth-train --name m1-augment-v2 --method augment --tag aug=v2  # modified augmentation (current balance.py)
 
-  # Evaluating on test set
+  # Evaluating the three initial baselines on the test set
   uv run synth-test --run m1-real
   uv run synth-test --run m1-oversample
   uv run synth-test --run m1-augment
   ```
-- **Results on validation:**
+- **Results on validation (Mean ± Sample Standard Deviation across 5 seeds):**
 
   | Baseline Run | Seed 0 | Seed 1 | Seed 2 | Seed 3 | Seed 4 | **Mean ± SD** |
   | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
   | **`m1-real` Mau Recall** | 0.450 | 0.500 | 0.450 | 0.400 | 0.600 | **0.480 ± 0.076 (48.0%)** |
   | **`m1-oversample` Mau Recall** | 0.650 | 0.600 | 0.650 | 0.750 | 0.700 | **0.670 ± 0.057 (67.0%)** |
-  | **`m1-augment` Mau Recall** | 0.700 | 0.600 | 0.650 | 0.750 | 0.750 | **0.690 ± 0.065 (69.0%)** |
+  | **`m1-augment` (v1) Mau Recall** | 0.700 | 0.600 | 0.650 | 0.750 | 0.750 | **0.690 ± 0.065 (69.0%)** |
+  | **`m1-augment-v2` Mau Recall** | 0.700 | 0.700 | 0.700 | 0.750 | 0.750 | **0.720 ± 0.027 (72.0%)** |
   | **`m1-real` Macro-F1** | 0.8671 | 0.8570 | 0.8554 | 0.8403 | 0.8715 | **0.8583 ± 0.0121** |
   | **`m1-oversample` Macro-F1** | 0.8851 | 0.8724 | 0.8911 | 0.8994 | 0.9044 | **0.8905 ± 0.0126** |
-  | **`m1-augment` Macro-F1** | 0.9038 | 0.8721 | 0.8791 | 0.8992 | 0.9054 | **0.8919 ± 0.0153** |
+  | **`m1-augment` (v1) Macro-F1** | 0.9038 | 0.8721 | 0.8791 | 0.8992 | 0.9054 | **0.8919 ± 0.0153** |
+  | **`m1-augment-v2` Macro-F1** | 0.8863 | 0.8926 | 0.8930 | 0.9056 | 0.8991 | **0.8953 ± 0.0073** |
   | **`m1-real` Accuracy** | 0.8750 | 0.8625 | 0.8625 | 0.8500 | 0.8750 | **0.8650 ± 0.0105** |
   | **`m1-oversample` Accuracy** | 0.8875 | 0.8750 | 0.8938 | 0.9000 | 0.9062 | **0.8925 ± 0.0120** |
-  | **`m1-augment` Accuracy** | 0.9062 | 0.8750 | 0.8812 | 0.9000 | 0.9062 | **0.8925 ± 0.0147** |
+  | **`m1-augment` (v1) Accuracy** | 0.9062 | 0.8750 | 0.8812 | 0.9000 | 0.9062 | **0.8938 ± 0.0147** |
+  | **`m1-augment-v2` Accuracy** | 0.8875 | 0.8938 | 0.8938 | 0.9062 | 0.9000 | **0.8962 ± 0.0071** |
 
   ![Meeting 1 Mau Recall](evidence/m1_mau_recall.png)
   ![Meeting 1 Macro-F1](evidence/m1_macro_f1.png)
 
 - **What I see:**
   1. **Oversampling Provides a Clear Initial Lift Over Imbalance:**
-     - In `m1-real`, the minority class has only 15 training examples against 70 for each other breed. The model heavily penalizes predicting Egyptian Mau, resulting in a poor validation recall of 48.0% (and 50.7% on test).
-     - Repeating minority examples (`m1-oversample`) brings the effective sample count up to 70 and increases validation recall to 67.0% (+19.0 pp) and test recall to 68.7% (+18.0 pp).
-  2. **Augmentation Shows No Meaningful Effect Over Oversampling (Say So and Say Why):**
-     - Comparing `m1-augment` against `m1-oversample`:
-       - Validation Mau recall: 69.0% vs 67.0% (a negligible difference of +2.0 pp, well within standard error $\pm 5.7\% / \pm 6.5\%$).
-       - Test Mau recall: 70.7% vs 68.7% (only +2.0 pp difference, or 3 fewer errors out of 150 test instances).
-       - Test Macro-F1: 0.8789 vs 0.8798 (identical within 0.001).
-       - Test Overall Accuracy: 0.8800 vs 0.8808 (identical).
-     - **Why does data augmentation show no noticeable effect beyond simple repetition?**
-       - Classical augmentations (flips, crops, rotations, color jitter) operate strictly on the existing pixel distribution of the same 15 photos.
-       - They do not add any new semantic features: no new feline postures, no new facial angles, no new backgrounds, and no new spot distributions.
-       - The classifier quickly memorizes the invariant backgrounds and identical subject individuals present in the 15 images. While oversampling fixes the class-frequency imbalance in the loss function, standard augmentation cannot bridge the visual diversity deficit.
+     - In `m1-real`, the minority class has only 15 training examples against 70 for each other breed. The model heavily penalizes predicting Egyptian Mau, resulting in a poor validation recall of 48.0% ± 7.6% SD (and 50.7% ± 8.0% SD on test).
+     - Repeating minority examples (`m1-oversample`) brings the effective sample count up to 70 and increases validation recall to 67.0% ± 5.7% SD (+19.0 pp) and test recall to 68.7% ± 1.8% SD (+18.0 pp).
+  2. **Why `m1-augment` (v1) Added Little Over Oversampling, and Effect of Changing to `m1-augment-v2`:**
+     - Comparing `m1-augment` (v1) against `m1-oversample`:
+       - Validation Mau recall: 69.0% vs 67.0% (a small difference of +2.0 pp, well within the across-seed standard deviation of $\pm 5.7\%$ and $\pm 6.5\%$).
+       - Test Mau recall: 70.7% vs 68.7% (+2.0 pp, or 3 fewer errors out of 150 test instances across 5 seeds), with virtually identical Test Macro-F1 (0.8789 vs 0.8798) and Accuracy (0.8800 vs 0.8808).
+     - **Why did v1 barely improve over `m1-oversample`?** Because `train.TRAIN_TRANSFORM` *already* applies `RandomResizedCrop(224, scale=(0.75, 1.0))`, `RandomHorizontalFlip()`, and `ColorJitter(0.15, 0.15, 0.15)` to `m1-oversample` every epoch. Adding v1's `ColorJitter(..., hue=0.05)` stacked a second color perturbation that slightly blurred silver/bronze coat boundaries, while `RandomRotation(15)` and `RandomPerspective(0.2)` introduced black corner triangles.
+     - **Effect of changing `augment()` to `m1-augment-v2`:** Removing the stacked hue/color jitter and black corners in favor of neutral-filled `RandomAffine` (`degrees=20`, `translate=0.08`, `scale=0.85–1.15`, `shear=8`, `fill=128`) plus contrast/sharpness/blur perturbations lifted validation Egyptian Mau recall to **72.0% ± 2.7% SD** (+3.0 pp over `m1-augment`, +5.0 pp over `m1-oversample`), halved the seed-to-seed standard deviation (`2.7%` vs `6.5%`), and improved validation Macro-F1 to **0.8953 ± 0.0073**. Even so, classical pixel/affine transforms remain capped around ~72% validation recall because every epoch still warps the exact same 15 underlying cats and backgrounds—no new feline postures, 3D head angles, or novel scenes are created. *(Because `m1-augment` had already been evaluated on the held-out test set in the initial baseline pass, `m1-augment-v2` is kept strictly validation-only to avoid testing multiple augmentation variants on the test split.)*
   3. **Error Analysis on the Test Photos:**
      - In `m1-real`, Egyptian Mau was misclassified 74 times (out of 150 evaluations): 45 as Bengal, 25 as Russian Blue, 4 as Abyssinian.
      - In `m1-oversample`, errors dropped to 47: 20 as Russian Blue, 20 as Bengal, 6 as Abyssinian, 1 as Siamese.
@@ -83,7 +84,7 @@ effect is still a result: say so and say why.
 - **Setting changed in each pool (one at a time):**
   All Meeting 2 pools share `sd15`, `size=512`, `seed=1000`, `count=110`, and the default negative prompt, varying **one** parameter relative to **`m2-base`**:
   - **`m2-base`** (base pool): 4 varied descriptive prompts (`silver Egyptian Mau ... wooden floor`, `bronze spotted ... garden`, `silver tabby ... sofa`, `spotted grey ... windowsill`), `guidance=7.5`, `steps=30`, `scheduler=dpm` (`110/110` usable).
-  - **Prompt axis:** [`pool-mau-basic`](pools/pool-mau-basic/pool.json) (trained in `runs/exp-synthetic-basic`) uses 1 simple prompt (`"a photo of an Egyptian Mau cat"`) with all other settings identical to `m2-base` (`110/110` usable).
+  - **Prompt axis:** [`pool-mau-basic`](pools/pool-mau-basic/pool.json) (trained in `runs/exp-synthetic-basic`, evaluated strictly on validation `results.json`; premature pre-Meeting-2 test files were removed so only the validation-chosen Meeting 2 pool is tested) uses 1 simple prompt (`"a photo of an Egyptian Mau cat"`) with all other settings identical to `m2-base` (`110/110` usable).
   - **Guidance axis:** `m2-guidance-2` (`--guidance 2`, `110/110` usable) and `m2-guidance-15` (`--guidance 15`, `110/110` usable).
   - **Steps axis:** `m2-steps-5` (`--steps 5`, `110/110` usable) and `m2-steps-10` (`--steps 10`, `110/110` usable).
   - **Scheduler axis:** `m2-scheduler-euler` (`--scheduler euler`, `110/110` usable) and `m2-scheduler-ddim` (`--scheduler ddim`, `109/110` usable; `m2-scheduler-ddim-0072` flagged `safety_blocked`).

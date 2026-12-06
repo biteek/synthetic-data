@@ -1,8 +1,9 @@
 import random
 from collections import Counter
+
 from PIL import Image
 
-from synthdata.balance import oversample, augment
+from synthdata.balance import augment, oversample
 
 
 def test_oversample_returns_budget():
@@ -12,7 +13,7 @@ def test_oversample_returns_budget():
     chosen = oversample(minority, budget, rng)
     assert len(chosen) == budget
     assert set(chosen) <= set(minority)
-    
+
     # Check that photos are repeated as evenly as possible (3 or 4 times each)
     counts = Counter(chosen)
     assert max(counts.values()) - min(counts.values()) <= 1
@@ -21,7 +22,7 @@ def test_oversample_returns_budget():
 
 
 def test_augment_returns_pil_image():
-    img = Image.new("RGB", (256, 256), (120, 150, 200))
+    img = Image.new("RGB", (256, 320), (120, 150, 200))
     res = augment(img)
     assert isinstance(res, Image.Image)
     assert res.size == img.size
