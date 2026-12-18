@@ -2,7 +2,8 @@
 
 **Student:** Bartłomiej Cichy  
 **Course:** [Synthetic Data Generation with Diffusion Models](https://patrykbart.github.io/teaching/synthetic-data-generation-with-diffusion-models/)  
-**Detailed Experiment Log:** [`EXPERIMENTS.md`](EXPERIMENTS.md)
+**Detailed Experiment Log:** [`EXPERIMENTS.md`](EXPERIMENTS.md) | **Technical Report (PDF):** [`report.pdf`](report.pdf)  
+**Decision-Tree Presentation:** [`PRESENTATION.md`](PRESENTATION.md) | **Slides (16:9 PDF):** [`presentation_slides.pdf`](presentation_slides.pdf) | **Flowchart:** [`evidence/decision_flowchart.png`](evidence/decision_flowchart.png)
 
 ---
 
@@ -23,11 +24,14 @@
 | Path | Contents & Purpose |
 | :--- | :--- |
 | [`EXPERIMENTS.md`](EXPERIMENTS.md) | **Main laboratory logbook** with full tables, charts, and analysis per meeting |
-| [`src/synthdata/balance.py`](src/synthdata/balance.py) | Implementations of `oversample()` and `augment()` |
-| [`evidence/`](evidence/) | High-resolution evaluation charts (`m1_*.png`) |
-| [`runs/`](runs/) | Metrics (`results.json`, `test-results.json`) and per-seed checkpoints |
-| [`pools/`](pools/) | Generated synthetic image pools, manifests, and contact sheets |
-| [`generate_m1_plots.py`](generate_m1_plots.py) | Script regenerating Meeting 1 publication plots from raw run data |
+| [`PRESENTATION.md`](PRESENTATION.md) | **Decision-making presentation script** (`Problem → Options → Decision → Result → Takeaway`) |
+| [`presentation_slides.pdf`](presentation_slides.pdf) | **Ready-to-present 8-slide 16:9 deck** illustrating all 6 decision cycles and failed attempts |
+| [`report.pdf`](report.pdf) | **4-page technical report (PDF)** summarizing protocol, ablations, uncertainty, and recommendation |
+| [`src/synthdata/balance.py`](src/synthdata/balance.py) | Implementations of `oversample()` and `augment()` (`m1-augment-v2`) |
+| [`evidence/`](evidence/) | High-resolution evaluation charts (`m1_*`–`m4_*`, `final_*`, `decision_flowchart.png`) |
+| [`runs/`](runs/) | Metrics (`results.json`, `test-results.json`) across 25 runs (125 trained models) |
+| [`pools/`](pools/) | Generated synthetic image pools, `manifest.jsonl`, `pool.json`, and `contact-sheet.jpg` |
+| `generate_*.py` | Reproducible scripts regenerating all evidence plots, `report.pdf`, and `presentation_slides.pdf` |
 
 ---
 
@@ -137,10 +141,11 @@ uv run synth-generate --name m2-scheduler-ddim --scheduler ddim --prompt ...
 uv run synth-train --name m2-scheduler-ddim --method synthetic --pool m2-scheduler-ddim --tag prompt=varied --tag guidance=7.5 --tag steps=30 --tag scheduler=ddim --tag model=sd15
 uv run synth-test --run m2-scheduler-ddim
 
-# 4. Re-generate evidence plots and technical report
+# 4. Re-generate evidence plots, technical report, and presentation slides
 uv run python generate_m1_plots.py
 uv run python generate_m2_plots.py
 uv run python generate_m3_plots.py
 uv run python generate_m4_and_final_plots.py
 uv run python generate_report.py
+uv run python generate_presentation_assets.py
 ```
