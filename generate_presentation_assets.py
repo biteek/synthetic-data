@@ -1,6 +1,6 @@
-"""Generate visual decision-tree flowchart and 16:9 presentation slides PDF.
+"""Generate decision-tree diagram and 16:9 presentation slides PDF.
 
-Aligns the presentation visuals with the instructor's decision-making framework:
+Summarizes the experimental decisions across Meetings 1-4:
 Problem -> Rozwazane rozwiazania -> Decyzja i uzasadnienie -> Wynik -> Wniosek.
 """
 
@@ -132,7 +132,7 @@ def build_decision_flowchart() -> None:
             "4 prompty jako baza\nm2-base do kontrolowanych\n"
             "sweepów (zmiana 1 osi\nnaraz od stałej bazy).",
             "Prosty: 79.0% val\n4 prompty: 78.0% val\n"
-            "'bronze' → rozety Bengala\n'tabby' → pasy zebry!",
+            "'bronze' → rozety Bengala\n'tabby' → pasy zebry.",
             "Bogatszy prompt ≠ lepszy:\nsłowa 'bronze'/'tabby'\n"
             "aktywują silniejsze rasy.\n→ Badamy CFG i sampler.",
         ),
@@ -141,9 +141,9 @@ def build_decision_flowchart() -> None:
             "Który parametr SD 1.5\npomaga CNN? Remis 82%\nval: CFG=2 vs DDIM.",
             "• Sweepy: steps (5,10,30),\n  CFG (2,7.5,15), sampler\n"
             "• Wybór lidera na test:\n  CFG=2 vs DDIM (oba 82%)",
-            "Sprawdzam skutki uboczne!\nCFG=2 psuje Bengala (77%).\n"
-            "Wybieram m2-scheduler-ddim\n(Bengal 82%, F1 0.9083).",
-            "CFG 15 najgorsze (75%,\npiramidy!). Steps=5: 79%.\n"
+            "Sprawdzono skutki uboczne:\nCFG=2 psuje Bengala (77%).\n"
+            "Wybrano m2-scheduler-ddim\n(Bengal 82%, F1 0.9083).",
+            "CFG 15 najsłabsze (75%,\npiramidy). Steps=5: 79%.\n"
             "Test DDIM: 77.3% ± 2.8%\n(+8.7 pp nad oversample).",
             "Estetyka dla oka ≠ zysk\nCNN. DDIM zbija błędy\n"
             "R.Blue (16→8), zostaje\nBengal (21) → testujemy M3.",
@@ -153,11 +153,11 @@ def build_decision_flowchart() -> None:
             "Czy warunkowanie 15\nzdjęciami treningowymi\nnaprawi cętki (Bengala)?",
             "• img2img: strength\n  0.3, 0.5, 0.7, 0.9\n"
             "• IP-Adapter: scale\n  0.3, 0.5, 0.7, 1.0 (ddim)",
-            "Pełny sweep bliskości;\nna test wybieram skrajnie\n"
-            "słabe kotwiczenie:\nstrength=0.9 i ip=0.3.",
+            "Pełny sweep bliskości;\ndo testu wybrano słabe\n"
+            "kotwiczenie w obu trybach:\nstrength=0.9 i ip=0.3.",
             "img2img rośnie: 72→78%\nIP-Adapter spada: 74→71%\n"
-            "Bliskie kopie powielają\npodpisy ©Chanan! Test: 76%.",
-            "Im dalej od 15 zdjęć, tym\nlepiej! Kotwiczenie dusi\n"
+            "Bliskie kopie powielają\npodpisy ©Chanan. Test: 76%.",
+            "Im dalej od 15 zdjęć, tym\nlepiej: kotwiczenie dusi\n"
             "nowe pozy i kadry.\n→ Czy chodzi tylko o tło?",
         ),
         (
@@ -165,10 +165,10 @@ def build_decision_flowchart() -> None:
             "Czy CNN potrzebuje\nnowych kotów, czy tylko\nnowych teł dla 14 Mau?",
             "• Inpaint: 1 stałe tło vs\n  6 różnych teł (14 źródeł)\n"
             "• Outpaint: oddalenie\n  1.25x, 1.5x, 2.0x",
-            "Testuję hipotezę skrótu\ntła (1 vs 6 scen) oraz\n"
-            "skalę kota w kadrze 224px.\nTest: 6-scen i 1.25x.",
+            "Test hipotezy skrótu tła\n(1 vs 6 scen) oraz skali\n"
+            "kota w kadrze 224px.\nTest: 6-scen i 1.25x.",
             "1 tło = skrót (67% val).\n6 teł: 71% val / 73.3% test\n"
-            "(ale F1 0.876). Outpaint:\nporażka 66.7% + ramki!",
+            "(F1 0.876). Outpaint:\nregresja 66.7% + ramki.",
             "Same tła nie wystarczą,\na outpaint szkodzi (<M1).\n"
             "CNN potrzebuje NOWYCH\nkotów i póz (jak w M2).",
         ),
@@ -179,7 +179,7 @@ def build_decision_flowchart() -> None:
             "  (5 seedów + koszt GPU\n  i odrzuty NSFW)",
             "Rekomendacja: USE dla\nczystego T2I (ddim) +\n"
             "korekta promptu ('bronze'\ni 'tabby' do usunięcia).",
-            "100% zgodności rankingu!\n#1 DDIM: 77.3% (F1 0.895)\n"
+            "100% zgodności rankingu.\n#1 DDIM: 77.3% (F1 0.895)\n"
             "5/5 seedów > oversample.\nKoszt: ~6 min, 1/110 NSFW.",
             "Syntetyczne T2I przełamuje\nsufit 15 zdjęć bez szkody\n"
             "dla 7 pozostałych ras\n(precyzja i F1 rosną).",
@@ -424,7 +424,7 @@ def build_slides_pdf() -> None:
                 (
                     "DECYZJA I UZASADNIENIE",
                     "W train.py odkryłem, że TRAIN_TRANSFORM już nakłada Crop, Flip "
-                    "i ColorJitter(0.15) na każdą metodę! Moje v1 dokładało drugi "
+                    "i ColorJitter(0.15) na każdą metodę. Moje v1 dokładało drugi "
                     "ColorJitter(hue=0.05) (psując kolor sierści) i czarne rogi "
                     "(fill=0). W v2 dałem RandomAffine(fill=128) + kontrast/blur "
                     "i zostawiłem v2 tylko na walidacji (higiena zbioru testowego).",
@@ -433,7 +433,7 @@ def build_slides_pdf() -> None:
                 (
                     "WYNIK",
                     "Val Mau recall wzrósł: 67.0% (oversample) → 69.0% (v1) → "
-                    "72.0% ± 2.7% (v2 — rozrzut SD spadł o ponad połowę z 6.5%!), "
+                    "72.0% ± 2.7% (v2 — rozrzut SD spadł o ponad połowę z 6.5%), "
                     "val Macro-F1: 0.8953.",
                     "0.125",
                 ),
@@ -495,8 +495,8 @@ def build_slides_pdf() -> None:
                 ),
                 (
                     "WYNIK",
-                    "Zaskoczenie: 4 bogate prompty (78.0% val, F1 0.9032) wypadły "
-                    "minimalnie gorzej niż 1 prosty prompt (79.0% val, F1 0.9060)! "
+                    "4 rozbudowane prompty (78.0% val, F1 0.9032) wypadły "
+                    "minimalnie gorzej niż 1 prosty prompt (79.0% val, F1 0.9060). "
                     "Arkusze stykowe ujawniły wyciek rozet Bengala (#0001) z frazy "
                     "'bronze spotted' oraz pasów zebry (#0018) ze słowa 'tabby'.",
                     "0.175",
@@ -550,7 +550,7 @@ def build_slides_pdf() -> None:
                     "DECYZJA I UZASADNIENIE",
                     "Odrzuciłem wysokie CFG=15 (hiper-kontrast CGI + piramidy za "
                     "oknem → spadek do 75%). Przy remisie 82.0% odrzuciłem CFG=2, bo "
-                    "rozmycie cech rasy obniżyło val recall Bengala z 83% do 77%! "
+                    "rozmycie cech rasy obniżyło val recall Bengala z 83% do 77%. "
                     "Wybrałem m2-scheduler-ddim (najwyższe Macro-F1: 0.9083, Bengal "
                     "82%) i przeniosłem scheduler DDIM do Meetingów 3 i 4.",
                     "0.195",
@@ -565,7 +565,7 @@ def build_slides_pdf() -> None:
                 (
                     "WNIOSEK",
                     "Estetyka dla człowieka ≠ użyteczność dla CNN (nawet 5 kroków "
-                    "dało 79%!). Wybór wyłącznie po recallu klasy mniejszościowej "
+                    "dało 79%). Wybór wyłącznie po recallu klasy mniejszościowej "
                     "byłby błędem — Macro-F1 uchroniło przed degradacją Bengala.",
                     "0.115",
                 ),
@@ -624,7 +624,7 @@ def build_slides_pdf() -> None:
                     "Obie krzywe udowodniły to samo z dwóch stron: img2img rośnie "
                     "gdy ucieka od zdjęcia (72% → 76% → 77% → 78%), a IP-Adapter "
                     "spada gdy rośnie siła zdjęcia (74% → 73% → 71% → 71%). Niskie "
-                    "strength kopiowało nawet podpisy fotografów (©Chanan)! Na teście: "
+                    "strength kopiowało nawet podpisy fotografów (©Chanan). Na teście: "
                     "76.0% (img2img) i 75.3% (IP) — mniej niż czyste T2I (77.3%).",
                     "0.185",
                 ),
@@ -689,8 +689,8 @@ def build_slides_pdf() -> None:
                     "WYNIK",
                     "1) 1 tło = pułapka skrótu (67.0% val, spadek F1 do 0.8788). "
                     "6 teł podniosło recall do 71% val / 73.3% test (F1 0.8761).\n"
-                    "2) Outpaint poniósł klęskę: 67% → 65% → 62% val, a na teście "
-                    "66.7% (gorzej od zwykłego oversamplingu 68.7%!), malując "
+                    "2) Outpaint wypadł najsłabiej: 67% → 65% → 62% val, a na teście "
+                    "66.7% (poniżej zwykłego oversamplingu 68.7%), malując "
                     "ozdobne ramki obrazów wokół studyjnych portretów (#0004, #0007).",
                     "0.190",
                 ),
@@ -789,7 +789,7 @@ def build_slides_pdf() -> None:
             "\n\n"
             "4. Inpainting na 1 stałym tle (67.0% val — zero zysku nad oversample)\n"
             "   Klasyczny efekt Clever Hans: sieć uczyła się liści zamiast kota.\n\n"
-            "5. Outpainting 1.25x–2.0x (66.7% test — GORZEJ niż bez dyfuzji!)\n"
+            "5. Outpainting 1.25x–2.0x (66.7% test — poniżej metod bez dyfuzji)\n"
             "   Zmniejszył udział pikseli kota w wycinku 224×224 i domalował\n"
             "   ozdobne ramki wokół studyjnych portretów."
         )

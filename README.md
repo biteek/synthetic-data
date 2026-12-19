@@ -3,7 +3,7 @@
 **Student:** Bartłomiej Cichy  
 **Course:** [Synthetic Data Generation with Diffusion Models](https://patrykbart.github.io/teaching/synthetic-data-generation-with-diffusion-models/)  
 **Detailed Experiment Log:** [`EXPERIMENTS.md`](EXPERIMENTS.md) | **Technical Report (PDF):** [`report.pdf`](report.pdf)  
-**Decision-Tree Presentation:** [`PRESENTATION.md`](PRESENTATION.md) | **Slides (16:9 PDF):** [`presentation_slides.pdf`](presentation_slides.pdf) | **Flowchart:** [`evidence/decision_flowchart.png`](evidence/decision_flowchart.png)
+**Decision Log:** [`PRESENTATION.md`](PRESENTATION.md) | **Presentation Slides (PDF):** [`presentation_slides.pdf`](presentation_slides.pdf)
 
 ---
 
@@ -24,8 +24,8 @@
 | Path | Contents & Purpose |
 | :--- | :--- |
 | [`EXPERIMENTS.md`](EXPERIMENTS.md) | **Main laboratory logbook** with full tables, charts, and analysis per meeting |
-| [`PRESENTATION.md`](PRESENTATION.md) | **Decision-making presentation script** (`Problem → Options → Decision → Result → Takeaway`) |
-| [`presentation_slides.pdf`](presentation_slides.pdf) | **Ready-to-present 8-slide 16:9 deck** illustrating all 6 decision cycles and failed attempts |
+| [`PRESENTATION.md`](PRESENTATION.md) | **Project decision analysis** (`Problem → Options → Decision → Result → Conclusion`) |
+| [`presentation_slides.pdf`](presentation_slides.pdf) | **Presentation slides (16:9 PDF)** covering all 6 decision cycles and failure modes |
 | [`report.pdf`](report.pdf) | **4-page technical report (PDF)** summarizing protocol, ablations, uncertainty, and recommendation |
 | [`src/synthdata/balance.py`](src/synthdata/balance.py) | Implementations of `oversample()` and `augment()` (`m1-augment-v2`) |
 | [`evidence/`](evidence/) | High-resolution evaluation charts (`m1_*`–`m4_*`, `final_*`, `decision_flowchart.png`) |

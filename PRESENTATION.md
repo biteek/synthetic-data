@@ -1,15 +1,15 @@
-# Schemat Decyzji Projektowych — Prezentacja i Skrypt Wystąpienia
+# Schemat Decyzji Projektowych
 
-**Tytuł:** Syntetyczne dane z modeli dyfuzyjnych w klasyfikacji rzadkiej rasy kota Egyptian Mau  
+**Projekt:** Syntetyczne dane z modeli dyfuzyjnych w klasyfikacji rzadkiej rasy kota Egyptian Mau  
 **Autor:** Bartłomiej Cichy  
-**Gotowe slajdy do wyświetlenia (16:9 PDF):** [`presentation_slides.pdf`](presentation_slides.pdf)  
-**Pełny dziennik eksperymentów:** [`EXPERIMENTS.md`](EXPERIMENTS.md) | **Raport techniczny:** [`report.pdf`](report.pdf)
+**Slajdy prezentacji (PDF):** [`presentation_slides.pdf`](presentation_slides.pdf)  
+**Dziennik eksperymentów:** [`EXPERIMENTS.md`](EXPERIMENTS.md) | **Raport techniczny:** [`report.pdf`](report.pdf)
 
 ---
 
-## Mapa Całego Procesu Decyzyjnego
+## Przegląd Procesu Decyzyjnego
 
-Zgodnie z wytycznymi prowadzącego cała prezentacja jest uporządkowana w **6 powiązanych cykli decyzyjnych**, w których wniosek z każdego etapu (w tym z nieudanych prób!) bezpośrednio motywuje problem kolejnego etapu według schematu:
+Praca nad projektem przebiegała w **6 powiązanych cyklach decyzyjnych**, w których wynik każdego eksperymentu (zarówno pozytywny, jak i negatywny) definiował problem badawczy kolejnego etapu według schematu:
 
 > **Problem → Rozważane rozwiązania → Decyzja i jej uzasadnienie → Wynik → Wniosek**
 
@@ -17,158 +17,157 @@ Zgodnie z wytycznymi prowadzącego cała prezentacja jest uporządkowana w **6 p
 
 ---
 
-## Kontekst Stałego Protokołu (30 sekund na wstępie)
+## Protokół Eksperymentalny
 
-- **Dane (`Oxford-IIIT Pet`, 8 ras kotów):** `70` zdjęć treningowych dla 7 ras większościowych, tylko **`15` zdjęć dla Egyptian Mau**. Stały budżet każdej metody: **`+55` przykładów** (wyrównanie do `70`/rasę).
-- **Rygor ewaluacji:** Klasyfikator `EfficientNet-B0` (8 epok, **5 seedów `0–4`** na każdy eksperyment; w sumie wytrenowano **25 przebiegów = 125 modeli**). Wszystkie decyzje podejmowano **wyłącznie na zbiorze walidacyjnym (`160` zdjęć)** oraz na podstawie inspekcji arkuszy stykowych (`contact-sheet.jpg`). Zbiór testowy (`240` zdjęć) uruchamiano **tylko raz** dla zamrożonych zwycięzców każdego etapu.
+- **Dane (`Oxford-IIIT Pet`, 8 ras kotów):** `70` zdjęć treningowych dla 7 ras większościowych oraz **`15` zdjęć dla Egyptian Mau**. Stały budżet każdej metody wynosi **`+55` przykładów** (wyrównanie do `70` zdjęć na rasę).
+- **Ewaluacja:** Klasyfikator `EfficientNet-B0` (8 epok, **5 seedów `0–4`** na każdy eksperyment; łącznie **25 przebiegów = 125 wytrenowanych modeli**). Wszystkie wybory parametrów i pul podejmowano wyłącznie na zbiorze walidacyjnym (`160` zdjęć) oraz na podstawie inspekcji arkuszy stykowych (`contact-sheet.jpg`). Zbiór testowy (`240` zdjęć) uruchamiano jednokrotnie dla zamrożonych modeli wybranych na końcu każdego etapu.
 
 ---
 
-## Cykl Decyzyjny 1 (Meeting 1): Dlaczego pierwsza augmentacja nie zadziałała i gdzie leży sufit 15 zdjęć?
+## Cykl 1 (Meeting 1): Diagnoza klasycznej augmentacji i sufit 15 zdjęć
 
 - **Problem:**
-  1. Na niezbalansowanych danych (`m1-real`) recall Egyptian Mau wynosi zaledwie **`48.0% ± 7.6%`** na walidacji i **`50.7% ± 8.0%`** na teście (`74/150` błędów: model myli Mau głównie z cętkowanym **Bengalem [45 razy]** i srebrzystym **Russian Blue [25 razy]**).
-  2. Co zaskakujące, moja pierwsza wersja klasycznej augmentacji (`m1-augment`, v1: `RandomRotation(15)`, `RandomPerspective(0.2)`, `ColorJitter(..., hue=0.05)`) dała **niemal zerowy efekt** ponad zwykłe powielanie tych samych zdjęć (`m1-oversample`): `69.0%` vs `67.0%` na walidacji (`+2.0 pp`, głęboko wewnątrz odchylenia `±6.5%`), a na teście identyczne Macro-F1 (`0.8789` vs `0.8798`).
+  1. Na niezbalansowanych danych (`m1-real`) recall klasy Egyptian Mau wynosi **`48.0% ± 7.6%`** na walidacji i **`50.7% ± 8.0%`** na teście (`74/150` błędów: model myli Mau głównie z cętkowanym **Bengalem [45]** i srebrzystym **Russian Blue [25]**).
+  2. Pierwsza wersja klasycznej augmentacji (`m1-augment`, v1: `RandomRotation(15)`, `RandomPerspective(0.2)`, `ColorJitter(..., hue=0.05)`) przyniosła śladowy efekt ponad zwykłe powielanie zdjęć (`m1-oversample`): `69.0%` vs `67.0%` na walidacji (`+2.0 pp`, wewnątrz odchylenia `±6.5%`) oraz praktycznie identyczne Macro-F1 na teście (`0.8789` vs `0.8798`).
 - **Rozważane rozwiązania:**
-  - *Opcja A:* Uznać od razu, że klasyczna augmentacja nic nie wnosi i przejść do modeli dyfuzyjnych.
-  - *Opcja B:* Zbadać dokładny przepływ danych w [`src/synthdata/train.py`](src/synthdata/train.py), zdiagnozować przyczynę braku poprawy i zaprojektować poprawioną transformację `m1-augment-v2`.
+  - *Opcja A:* Poprzestać na pierwszej wersji `m1-augment` i od razu przejść do generacji syntetycznej.
+  - *Opcja B:* Przeanalizować potok transformacji w [`src/synthdata/train.py`](src/synthdata/train.py), zidentyfikować przyczynę braku poprawy i zaprojektować poprawiony wariant `m1-augment-v2`.
 - **Decyzja i jej uzasadnienie:**
-  Wybrałem **Opcję B**. Inspekcja kodu `train.py` ujawniła kluczowy szczegół: pętla treningowa **już nakłada** `TRAIN_TRANSFORM` (`RandomResizedCrop(0.75–1.0)`, `RandomHorizontalFlip`, `ColorJitter(0.15)`) na *wszystkie* metody — także na `m1-oversample`! Moje `m1-augment` v1 nakładało więc **drugi, skumulowany `ColorJitter` ze zmianą odcienia `hue=0.05`** (co przesuwało srebrne/brązowe umaszczenie Mau w stronę Bengala i Abyssiniana) oraz zostawiało **czarne trójkątne rogi (`fill=0`)** przy obrocie i perspektywie.
-  Przebudowałem [`balance.py`](src/synthdata/balance.py) do wersji `m1-augment-v2`: usunąłem zmianę `hue`, wprowadziłem `RandomAffine` z neutralnym szarym wypełnieniem `fill=128` (`±20°`, przesunięcie `8%`, skala `0.85–1.15`, shear `8°`) oraz perturbacje optyczne kamery (`RandomAutocontrast`, `RandomAdjustSharpness`, `GaussianBlur`). **Ważna decyzja metodologiczna:** ponieważ `m1-augment` (v1) był już przetestowany na zbiorze testowym, `m1-augment-v2` oceniłem **wyłącznie na walidacji**, aby nie wybierać wariantu pod zbiór testowy (brak data leakage).
+  Wybrano **Opcję B**. Analiza `train.py` wykazała, że pętla treningowa nakłada `TRAIN_TRANSFORM` (`RandomResizedCrop(0.75–1.0)`, `RandomHorizontalFlip`, `ColorJitter(0.15)`) na wszystkie metody, w tym na `m1-oversample`. Wariant `m1-augment` v1 dokładał więc drugi `ColorJitter` ze zmianą odcienia `hue=0.05` (co zaburzało barwę srebrnego/brązowego umaszczenia Mau względem Bengala i Russian Blue) oraz generował czarne narożniki (`fill=0`) przy obrocie i perspektywie.
+  W [`src/synthdata/balance.py`](src/synthdata/balance.py) wprowadzono `m1-augment-v2`: usunięto zmianę `hue`, zastosowano `RandomAffine` z neutralnym wypełnieniem `fill=128` (`±20°`, przesunięcie `8%`, skala `0.85–1.15`, shear `8°`) oraz transformacje optyczne (`RandomAutocontrast`, `RandomAdjustSharpness`, `GaussianBlur`). Ponieważ `m1-augment` (v1) został już wcześniej oceniony na zbiorze testowym, `m1-augment-v2` zweryfikowano wyłącznie na zbiorze walidacyjnym, aby nie wybierać wariantu pod test.
 - **Wynik:**
-  - Recall walidacyjny wzrósł z `67.0%` (`oversample`) i `69.0%` (`v1`) do **`72.0% ± 2.7%`** (`v2`), a Macro-F1 na walidacji wzrosło do **`0.8953 ± 0.0073`**.
-  - Odchylenie standardowe między seedami spadło **ponad dwukrotnie** (`z 6.5% do 2.7%`).
-  - Ilustracja: [`evidence/m1_mau_recall.png`](evidence/m1_mau_recall.png) oraz [`evidence/m1_mau_misclassifications.png`](evidence/m1_mau_misclassifications.png).
-- **Wniosek (uzasadniający przejście do Meetingu 2):**
-  Usunięcie konfliktu transformacji ustabilizowało trening, ale nawet dopracowana augmentacja zatrzymuje się na suficie **~72%**, ponieważ przekształcenia afiniczne wciąż obracają **te same 15 osobników w tych samych pozach 3D**. Aby pójść wyżej, klasyfikator musi zobaczyć nowe koty → generacja Text-to-Image.
+  - Recall walidacyjny wzrósł z `67.0%` (`oversample`) i `69.0%` (`v1`) do **`72.0% ± 2.7%`** (`v2`), a Macro-F1 osiągnęło **`0.8953 ± 0.0073`**.
+  - Odchylenie standardowe między seedami spadło ponad dwukrotnie (`6.5% → 2.7%`).
+  - Wykresy: [`evidence/m1_mau_recall.png`](evidence/m1_mau_recall.png), [`evidence/m1_mau_misclassifications.png`](evidence/m1_mau_misclassifications.png).
+- **Wniosek:**
+  Wyeliminowanie konfliktu transformacji ustabilizowało trening, jednak klasyczna augmentacja zatrzymuje się w okolicach **~72%**, ponieważ przekształcenia afiniczne operują cały czas na tych samych 15 kotach i ich pierwotnych pozach. Przełamanie tego ograniczenia wymaga wygenerowania nowych osobników (Meeting 2).
 
 ---
 
-## Cykl Decyzyjny 2 (Meeting 2A): Nieudana próba z bogatymi promptami — jak słowa domenowe wprowadziły cechy Bengala i zebry
+## Cykl 2 (Meeting 2A): Projektowanie promptów Text-to-Image i wyciek cech innych ras
 
 - **Problem:**
-  Jak opisać rasę Egyptian Mau dla Stable Diffusion 1.5 (`t2i`), aby uniknąć monotonnych obrazów i pokryć naturalne odmiany rasy (srebrną i brązową) oraz różne scenerie?
+  Jak opisać rasę Egyptian Mau dla modelu Stable Diffusion 1.5 (`t2i`), aby uzyskać zróżnicowane scenerie oraz naturalne odmiany umaszczenia bez zawężenia generacji do jednego szablonu?
 - **Rozważane rozwiązania:**
-  - *Opcja A (`pool-mau-basic` / `exp-synthetic-basic`):* Jeden minimalistyczny prompt `"a photo of an Egyptian Mau cat"`.
-  - *Opcja B (`m2-base`):* Cykl **4 rozbudowanych, fotograficznych promptów** opisujących odmiany i wnętrza/plener:
+  - *Opcja A (`pool-mau-basic` / `exp-synthetic-basic`):* Pojedynczy prosty prompt `"a photo of an Egyptian Mau cat"`.
+  - *Opcja B (`m2-base`):* Zestaw **4 rozbudowanych promptów** opisujących odmiany barwne oraz różne środowiska (wnętrza i plener):
     1. `"a candid photograph of a silver Egyptian Mau cat with small dark spots and green eyes sitting on a wooden floor indoors, natural window light"`
     2. `"a photo of a bronze spotted Egyptian Mau cat standing on grass in a sunlit garden, full body"`
     3. `"a portrait photograph of a silver tabby Egyptian Mau cat with gooseberry green eyes resting on a sofa, shallow depth of field"`
     4. `"a realistic photo of an Egyptian Mau cat with a spotted grey coat lounging on a windowsill, soft daylight"`
 - **Decyzja i jej uzasadnienie:**
-  Przyjąłem **4 rozbudowane prompty (`m2-base`)** jako punkt odniesienia do kontrolowanych sweepów (zakładając, że bogatszy opis scenerii i światła zbliży rozkład do prawdziwych zdjęć z domów i ogrodów w `Oxford-IIIT Pet`), ale zestawiłem je na walidacji z prostym promptem przy identycznych pozostałych parametrach (`guidance=7.5`, `steps=30`, `scheduler=dpm`).
-- **Wynik (pouczająca porażka inżynierii promptu):**
-  - Obie pule wyraźnie przebiły klasyczne metody z M1 (`+9–10 pp`), **ale 4 bogate prompty wypadły minimalnie gorzej od jednego prostego promptu**: `78.0% ± 5.7%` (F1 `0.9032`) dla `m2-base` vs **`79.0% ± 4.2%`** (F1 `0.9060`) dla `exp-synthetic-basic`!
-  - Inspekcja arkuszy stykowych ([`pools/m2-base/contact-sheet.jpg`](pools/m2-base/contact-sheet.jpg) oraz [`evidence/m2_failure_examples.png`](evidence/m2_failure_examples.png)) natychmiast wyjaśniła dlaczego:
-    - Fraza **`"bronze spotted"`** uruchomiła w SD 1.5 silny priorytet dla znacznie popularniejszego w internecie kota bengalskiego/serwala, generując wielkie **rozety lamparta** zamiast drobnych cętek (`m2-base-0001`, `#13`, `#17`, `#21`).
-    - Słowo **`"silver tabby"`** wygenerowało ciągłe **pasy zebry/tygrysa** zamiast cętek (`m2-base-0018`, `#2`).
+  Przyjęto zestaw 4 zróżnicowanych promptów (`m2-base`) jako bazę do dalszych eksperymentów jednoczynnikowych (zakładając lepsze pokrycie warunków oświetleniowych i teł), porównując go na walidacji z pojedynczym prostym promptem przy tych samych ustawieniach samplera (`guidance=7.5`, `steps=30`, `scheduler=dpm`).
+- **Wynik:**
+  - Oba podejścia wyraźnie pokonały bazy z Meetingu 1 (`+9–10 pp` nad `m1-augment`), ale **4 rozbudowane prompty uzyskały minimalnie niższy wynik niż 1 prosty prompt**: `78.0% ± 5.7%` (F1 `0.9032`) dla `m2-base` wobec **`79.0% ± 4.2%`** (F1 `0.9060`) dla `exp-synthetic-basic`.
+  - Inspekcja arkuszy stykowych ([`pools/m2-base/contact-sheet.jpg`](pools/m2-base/contact-sheet.jpg), [`evidence/m2_failure_examples.png`](evidence/m2_failure_examples.png)) wskazała bezpośrednią przyczynę:
+    - Określenie **`"bronze spotted"`** aktywowało w SD 1.5 silniejsze skojarzenie z popularniejszym kotem bengalskim, generując duże **rozety lamparta** zamiast drobnych cętek (`m2-base-0001`, `#13`, `#17`, `#21`).
+    - Określenie **`"silver tabby"`** powodowało generowanie ciągłych **pasów pręgowanych/zebry** zamiast cętek (`m2-base-0018`, `#2`).
 - **Wniosek:**
-  W modelach dyfuzyjnych trenowanych na danych webowych rzadka rasa przegrywa z silniejszymi słowami kluczowymi (`"bronze"`, `"tabby"`). Zgodnie z rygorem naukowym (zmiana **jednego** parametru naraz względem zamrożonego `m2-base`) nie zmieniałem promptów w trakcie sweepów Meetingu 2, ale dokładnie zidentyfikowałem przyczynę późniejszych błędów na klasie Bengal.
+  W modelach trenowanych na danych internetowych rzadka rasa ustępuje silniejszym słowom kluczowym (`"bronze"`, `"tabby"`). Zgodnie z zasadą zmiany jednego parametru naraz zachowano bazę `m2-base` do badania parametrów próbkowania, odnotowując źródło potencjalnych pomyłek na linii Mau–Bengal.
 
 ---
 
-## Cykl Decyzyjny 3 (Meeting 2B): Paradoks estetyki obrazu vs użyteczności dla CNN oraz rozstrzygnięcie remisu 82.0%
+## Cykl 3 (Meeting 2B): Jakość wizualna a użyteczność dla CNN oraz rozstrzygnięcie remisu 82.0%
 
 - **Problem:**
-  1. Które hiperparametry samplera SD 1.5 (`steps`, `guidance`, `scheduler`) faktycznie poprawiają klasyfikator?
-  2. **Kluczowy dylemat decyzyjny:** Na walidacji dwie zupełnie różne pule — **`m2-guidance-2`** oraz **`m2-scheduler-ddim`** — zajęły ex aequo 1. miejsce z wynikiem **`82.0%` Egyptian Mau recall**. Którą wybrać i zabrać na zbiór testowy?
+  1. Które parametry próbkowania SD 1.5 (`steps`, `guidance`, `scheduler`) realnie poprawiają klasyfikator?
+  2. Dwie pule o skrajnie różnej charakterystyce — **`m2-guidance-2`** oraz **`m2-scheduler-ddim`** — uzyskały identyczny, najwyższy wynik walidacyjny **`82.0%` Egyptian Mau recall**. Którą z nich wybrać do ewaluacji testowej?
 - **Rozważane rozwiązania:**
-  - Sweepy jednej zmiennej od `m2-base`:
-    - *Kroki odszumiania:* `steps=5` (`m2-steps-5`), `steps=10` (`m2-steps-10`), `steps=30` (`m2-base`).
-    - *Siła prowadzenia promptem (CFG):* `guidance=2` (`m2-guidance-2`), `guidance=7.5` (`m2-base`), `guidance=15` (`m2-guidance-15`).
-    - *Sampler:* `dpm` (`m2-base`), `euler` (`m2-scheduler-euler`), `ddim` (`m2-scheduler-ddim`).
-  - Przy wyborze zwycięzcy między `m2-guidance-2` a `m2-scheduler-ddim`: porównanie wpływu obu pul na **pozostałe 7 ras (Macro-F1 oraz recall sąsiedniego Bengala)** i analiza artefaktów wizualnych.
+  - Jednowymiarowe przebiegi względem `m2-base`:
+    - *Liczba kroków:* `steps ∈ {5, 10, 30}` (`m2-steps-5`, `m2-steps-10`, `m2-base`).
+    - *Skala CFG:* `guidance ∈ {2, 7.5, 15}` (`m2-guidance-2`, `m2-base`, `m2-guidance-15`).
+    - *Sampler:* `scheduler ∈ {dpm, euler, ddim}` (`m2-base`, `m2-scheduler-euler`, `m2-scheduler-ddim`).
+  - Przy rozstrzygnięciu remisu `82.0%`: analiza wpływu nowej puli na **pozostałe 7 ras (Macro-F1 oraz recall klasy Bengal)** w połączeniu z oceną artefaktów na arkuszach stykowych.
 - **Decyzja i jej uzasadnienie:**
-  1. **Odrzucenie ludzkiej intuicji wizualnej:**
-     - Przy `steps=5` koty na contact sheecie są bezgłowe, stopione z tłem lub mają neonowe fioletowo-zielone plamy i podwójne ogony (`m2-steps-5-0015`, `0017`), a mimo to klasyfikator osiąga **`79.0%`** recallu! Dlaczego? Pretrained CNN uczy się lokalnych statystyk tekstury cętek na futrze, a nie globalnej anatomii szkieletu.
-     - Z kolei `guidance=15` wygląda dla człowieka ostro i wyraziście, ale daje **najgorszy wynik ze wszystkich pul T2I (`75.0%` recall, `0.8968` F1)**! Przesycony kontrast CGI oddala obrazy od naturalnych zdjęć telefonem/aparatem, a słowo `"Egyptian"` jest traktowane tak dosłownie, że za oknem pojawiają się **piramidy w Gizie** (`m2-guidance-15-0003`).
-  2. **Rozstrzygnięcie remisu `82.0%` (`m2-guidance-2` vs `m2-scheduler-ddim`):**
-     - Zajrzałem do per-breed recall na walidacji ([`evidence/m2_sweeps.png`](evidence/m2_sweeps.png), panel B). Okazało się, że `m2-guidance-2` osiąga `82.0%` dla Mau kosztem **zepsucia klasy Bengal (spadek z `83.0%` na `77.0%`, `-6.0 pp`!)**, przez co jego Macro-F1 spada do `0.9007`. Na contact sheecie `CFG=2` widać silny dryf rasy: długowłose brązowe koty ze zapadniętym pyskiem (`m2-guidance-2-0016`) i rude grzbiety (`#11`). Wrzucenie takich nie-Mau z etykietą Mau poszerzyło obszar decyzyjny Mau kosztem Bengala.
-     - Natomiast **`m2-scheduler-ddim`** osiąga **`82.0%` Mau recall** przy zachowaniu pełnej precyzji na innych rasach (Bengal `82.0%`, Russian Blue `100%`, najwyższe Macro-F1 w całym projekcie: **`0.9083 ± 0.0095`**). Pojedynczy czarny obraz odrzucony przez filtr NSFW (`m2-scheduler-ddim-0072`, `1/110`) jest poprawnie oznaczony jako `safety_blocked` w `manifest.jsonl` i pomijany przez `pools.usable()`.
-     - **Decyzja:** Wybieram **`m2-scheduler-ddim`** na zbiór testowy oraz przenoszę scheduler `ddim` do wszystkich eksperymentów w Meetingu 3 i 4.
-- **Wynik na zbiorze testowym:**
-  - **`m2-scheduler-ddim` osiąga `77.3% ± 2.8%` Mau recall** (`+26.7 pp` nad `m1-real`, **`+8.7 pp` nad `m1-oversample`**, **`+6.7 pp` nad `m1-augment`**) oraz **`0.8951 ± 0.0102` Macro-F1** przy o połowę mniejszej wariancji między seedami (`±2.8%` vs `±5.5%`).
-  - Liczba pomyłek Mau z **Russian Blue spadła dokładnie o połowę (`16 → 8`)**, natomiast pomyłki z **Bengalem pozostały na poziomie `21`** (skutek promptu `"bronze spotted"`).
-- **Wniosek (motywujący Meeting 3):**
-  Ostra dla oka grafika (wysokie CFG) szkodzi klasyfikatorowi, a wybór modelu wyłącznie po recallu klasy mniejszościowej ukrywa szkody na klasach pokrewnych. Skoro sam tekst zostawił 21 pomyłek z Bengalem, w Meetingu 3 sprawdzamy, czy warunkowanie generacji **prawdziwymi zdjęciami Egyptian Mau** naprawi wzór cętek.
-
----
-
-## Cykl Decyzyjny 4 (Meeting 3): Hipoteza warunkowania zdjęciami treningowymi — jak blisko oryginałów trzymać generację?
-
-- **Problem:**
-  Czy zakotwiczenie modelu dyfuzyjnego w 15 prawdziwych zdjęciach treningowych Egyptian Mau pozwoli wygenerować wierniejsze cętki (redukując błędy Bengala), i gdzie leży optymalny kompromis między wiernością oryginałowi a różnorodnością?
-- **Rozważane rozwiązania:**
-  Dwie niezależne metody warunkowania obrazem (obie z `scheduler=ddim` i tymi samymi 4 promptami z M2, po 110 obrazów cyklicznie z 15 zdjęć treningowych):
-  1. **`img2img` (zaszumianie latentów oryginału):** `strength ∈ {0.3, 0.5, 0.7, 0.9}` (`9, 15, 21, 27` efektywnych kroków odszumiania).
-  2. **`IP-Adapter` (wstrzykiwanie cech obrazu CLIP do cross-attention):** `ip_adapter_scale ∈ {0.3, 0.5, 0.7, 1.0}` (pełne 30 kroków od czystego szumu).
-- **Decyzja i jej uzasadnienie:**
-  Przeprowadziłem pełne 4-punktowe sweepy obu metod, zestawiłem te same ziarna losowe obok zdjęcia źródłowego ([`evidence/m3_proximity_grid.png`](evidence/m3_proximity_grid.png)) i zgodnie z protokołem wybrałem najlepszy wariant każdej metody na walidacji: **`m3-strength-0.9`** (`78.0%` val) oraz **`m3-ip-0.3`** (`74.0%` val) — czyli w **obu** metodach warianty **najsłabiej przywiązane do zdjęcia źródłowego**!
-- **Wynik (spójne potwierdzenie z dwóch przeciwnych kierunków):**
-  - Wykresy walidacji ([`evidence/m3_sweeps.png`](evidence/m3_sweeps.png)) tworzą lustrzane odbicie dowodzące tej samej reguły:
-    - W `img2img` wynik **rośnie monotonicznie w miarę oddalania się od zdjęcia**: `72.0%` (`0.3`) → `76.0%` (`0.5`) → `77.0%` (`0.7`) → **`78.0%`** (`0.9`). Przy `strength=0.3` i `0.5` model tworzy niemal-kopie: ten sam kadr, to samo gładkie tło studyjne, a nawet **kopiuje znaki wodne i podpisy fotografów (`©Chanan` na `m3-strength-0.3-0005`, `Helms` na `#2`/`#17`)**!
-    - W `IP-Adapter` wynik **spada monotonicznie w miarę wzmacniania wpływu zdjęcia**: **`74.0%`** (`0.3`) → `73.0%` (`0.5`) → `71.0%` (`0.7`) → `71.0%` (`1.0`, plus `3/110` blokady safety checkera). Przy `scale=0.7–1.0` obrazy tracą scenerię z promptu i zapadają się z powrotem do sztywnych, studyjnych profili na jednolitym tle (`m3-ip-1.0-0019`).
-  - **Na teście ([`evidence/m3_test_vs_m1_m2.png`](evidence/m3_test_vs_m1_m2.png)):** `m3-strength-0.9` uzyskał **`76.0% ± 2.8%`** (F1 `0.8917`), a `m3-ip-0.3` **`75.3% ± 3.0%`** (F1 `0.8864`). Błędy na Bengalu faktycznie minimalnie spadły (`z 21 do 19`), ale łączny wynik przegrał z nieuwarunkowanym T2I z Meetingu 2 (`77.3%`, F1 `0.8951`), bo wzrosły pomyłki z Russian Blue (`8 → 10/11`) i Abyssinianem (`5 → 7/6`).
-- **Wniosek (motywujący Meeting 4):**
-  Zbyt bliskie trzymanie się 15 zdjęć treningowych (czy to pikselowo, czy przez CLIP) więzi generator w 15 istniejących pozach i studyjnych tłach. Powstaje więc pytanie rozstrzygające dla Meetingu 4: **czy problemem tych 15 zdjęć były tylko ich studyjne tła, czy sama mała liczba kotów i póz?**
-
----
-
-## Cykl Decyzyjny 5 (Meeting 4): Eksperyment rozstrzygający — nowe koty czy nowe tła? Pułapka „skrótu tła” i klęska outpaintingu
-
-- **Problem:**
-  Czy klasyfikatorowi wystarczą **dokładnie te same prawdziwe koty** (100% nienaruszonych pikseli kota z maski trimap), jeśli tylko wytniemy studyjne tła i wmalujemy nowe otoczenie (`inpaint`) lub rozszerzymy kadr wokół zdjęcia (`outpaint`)?
-- **Rozważane rozwiązania:**
-  1. **Inpainting tła (`--mode inpaint`, `scheduler=ddim`, 14 zdjęć źródłowych — `Egyptian_Mau_165` zostało automatycznie pominięte, bo jego adnotacja w Oxford-Pet nie zawiera maski kota):**
-     - `m4-background-one`: **1 stałe tło** dla wszystkich 110 obrazów (*drewniana ławka w parku z pomarańczowymi jesiennymi liśćmi*) — celowy test diagnostyczny na uczenie skrótów (shortcut learning).
-     - `m4-backgrounds`: **6 zróżnicowanych, realistycznych teł** domowych i ogrodowych (drewniana podłoga, trawa w ogrodzie, beżowa sofa, kamienny parapet, dywan w salonie, płytki na tarasie).
-  2. **Outpainting (`--mode outpaint`, `scheduler=ddim`, wszystkie 15 zdjęć, te same 6 scen):**
-     - Sweep oddalenia kadru: `scale=1.25` (`m4-outpaint-1.25`), `scale=1.5` (`m4-outpaint-1.5`), `scale=2.0` (`m4-outpaint-2.0`).
-- **Decyzja i jej uzasadnienie:**
-  Zestawiłem `1 tło` vs `6 teł`, aby wydzielić wpływ różnorodności samego tła przy zamrożonych kotach, oraz wykonałem sweep skali outpaintingu, aby zbadać wpływ wielkości obiektu po przeskalowaniu do wejścia sieci (`224×224`). Na zbiór testowy wybrałem najlepsze warianty obu metod na walidacji: **`m4-backgrounds`** (`71.0%` val) i **`m4-outpaint-1.25`** (`67.0%` val).
-- **Wynik (dwie bardzo wartościowe porażki eksperymentalne — [`evidence/m4_val_comparison.png`](evidence/m4_val_comparison.png), [`evidence/m4_failure_examples.png`](evidence/m4_failure_examples.png)):**
-  1. **Potwierdzona pułapka jednego tła (`m4-background-one`):** Recall walidacyjny spadł do **`67.0%`** (dokładnie tyle co zwykły oversampling bez dyfuzji!), a Macro-F1 spadło z `0.8905` do `0.8788`. Sieć nauczyła się skrótu *„pomarańczowe jesienne liście = Egyptian Mau”*, który jest bezużyteczny na prawdziwych zdjęciach walidacyjnych. Zmiana na 6 różnych teł (`m4-backgrounds`) zlikwidowała skrót i podniosła recall o `+4.0 pp` (`71.0%` val, **`73.3% ± 5.3%` test**), ale Macro-F1 na teście (`0.8761`) nadal było **niższe niż dla zwykłego oversamplingu (`0.8798`)**! Na nietypowych kadrach model domalowywał **drugi cętkowany tułów kota** (`m4-backgrounds-0007`) albo rozlewał czarno-białą tonację kota na całe tło (`0018`).
-  2. **Całkowita porażka outpaintingu:** Wynik walidacyjny spadał monotonicznie wraz z oddalaniem kadru: **`67.0%` (`1.25x`) → `65.0%` (`1.5x`) → `62.0%` (`2.0x`)**. Na zbiorze testowym nawet najlepszy `m4-outpaint-1.25` osiągnął tylko **`66.7% ± 4.7%`** — czyli **gorzej o `-2.0 pp` od darmowego oversamplingu (`68.7%`) i o `-4.0 pp` od klasycznej augmentacji (`70.7%`)!**
-     - *Dlaczego outpainting zaszkodził?* Z dwóch powodów widocznych bezpośrednio w danych: (a) zmniejszenie zdjęcia źródłowego sprawia, że po wycięciu `224×224` drobne cętki Mau zajmują ułamek pikseli, (b) wokół studyjnych portretów z gładkim tłem model SD Inpainting traktował zmniejszony kwadrat jak wydruk i domalowywał **ozdobne ramki obrazów wiszących na ścianie lub leżących na trawie** (`m4-outpaint-1.25-0004`, `m4-outpaint-2.0-0007`), zostawiając w środku oryginalny podpis fotografa!
+  1. **Rozbieżność między estetyką obrazu a zyskiem klasyfikatora:**
+     - Przy `steps=5` obrazy wykazują poważne deformacje anatomiczne (brak głów, neonowe przebarwienia, zlane sylwetki: `m2-steps-5-0015`, `0017`), lecz mimo to dają **`79.0%`** recallu — sieć konwolucyjna wykorzystuje głównie lokalną teksturę cętkowanego futra.
+     - Z kolei `guidance=15` generuje najbardziej wyraziste dla oka obrazy, ale osiąga **najsłabszy wynik spośród wszystkich pul T2I (`75.0%` recall, `0.8968` F1)**. Nadmierny kontrast CGI oddala obrazy od naturalnych fotografii z Oxford-Pet, a token `"Egyptian"` wywołuje dosłowne artefakty kontekstowe, takie jak **piramidy za oknem** (`m2-guidance-15-0003`).
+  2. **Wybór między `m2-guidance-2` a `m2-scheduler-ddim`:**
+     - Analiza wyników per rasa ([`evidence/m2_sweeps.png`](evidence/m2_sweeps.png), panel B) ujawniła, że `m2-guidance-2` uzyskuje `82.0%` dla Mau kosztem **spadku recallu klasy Bengal z `83.0%` do `77.0%` (`-6.0 pp`)**, obniżając Macro-F1 do `0.9007`. Słabe trzymanie się promptu przy `CFG=2` wprowadziło do treningu koty innych ras (długowłose, brązowe, pręgowane — np. `m2-guidance-2-0016`), co nadmiernie rozszerzyło granicę decyzyjną Mau.
+     - Pula **`m2-scheduler-ddim`** osiągnęła **`82.0%` Mau recall** bez degradacji pozostałych klas (Bengal `82.0%`, Russian Blue `100%`, najwyższe Macro-F1 w całym projekcie: **`0.9083 ± 0.0095`**). Pojedynczy czarny obraz zablokowany przez filtr bezpieczeństwa (`m2-scheduler-ddim-0072`, `1/110`) jest automatycznie pomijany na podstawie statusu `safety_blocked` w `manifest.jsonl`.
+     - **Decyzja:** Wybrano **`m2-scheduler-ddim`** do ewaluacji testowej oraz przeniesiono scheduler `ddim` do eksperymentów w Meetingu 3 i 4.
+- **Wynik:**
+  - Na zbiorze testowym ([`evidence/m2_test_vs_baselines.png`](evidence/m2_test_vs_baselines.png)) `m2-scheduler-ddim` uzyskał **`77.3% ± 2.8%` Mau recall** (`+26.7 pp` nad `m1-real`, **`+8.7 pp` nad `m1-oversample`**, **`+6.7 pp` nad `m1-augment`**) oraz **`0.8951 ± 0.0102` Macro-F1**, zmniejszając wariancję między seedami o połowę (`±2.8%` vs `±5.5%`).
+  - Liczba pomyłek z **Russian Blue spadła o połowę (`16 → 8`)**, natomiast liczba pomyłek z **Bengalem pozostała na poziomie `21`** (skutek frazy `"bronze spotted"`).
 - **Wniosek:**
-  Eksperyment z Meetingu 4 dał jednoznaczną odpowiedź przyczynową: **klasyfikator potrzebuje NOWYCH KOTÓW (nowych póz, głów, kątów oświetlenia i rozkładów cętek), a nie tylko nowych teł dla tych samych 14 osobników.**
+  Wybór puli wyłącznie po recallu klasy mniejszościowej lub wrażeniu wizualnym prowadziłby do błędnej decyzji; kontrola Macro-F1 uchroniła model przed utratą precyzji na Bengalu. Utrzymujące się 21 pomyłek Mau–Bengal uzasadniło sprawdzenie w Meetingu 3, czy warunkowanie generacji prawdziwymi zdjęciami treningowymi pozwoli wierniej odwzorować wzór cętek.
 
 ---
 
-## Cykl Decyzyjny 6 (Final Comparison): Weryfikacja na zbiorze testowym, bilans kosztów i rekomendacja
+## Cykl 4 (Meeting 3): Warunkowanie zdjęciami treningowymi (`img2img` oraz `IP-Adapter`)
 
 - **Problem:**
-  Czy wybory dokonywane na 160-zdjęciowym zbiorze walidacyjnym przenoszą się bez przetasowań na nigdy wcześniej nieoglądany zbiór testowy (`240` zdjęć), jak wygląda stabilność zysku na poszczególnych seedach i czy koszt obliczeniowy ma uzasadnienie praktyczne?
-- **Decyzja i uzasadnienie:**
-  Zestawienie wszystkich 8 zamrożonych przebiegów testowych z Meetings 1–4, policzenie sparowanych różnic seed-po-seed względem `m1-oversample` i `m1-augment` oraz analiza czasów GPU i odrzutów safety checkera z `manifest.jsonl`.
+  Czy generacja oparta na 15 prawdziwych zdjęciach treningowych Egyptian Mau poprawi wierność umaszczenia (zmniejszając pomyłki z Bengalem), i w jakiej odległości od zdjęć źródłowych leży optimum dla klasyfikatora?
+- **Rozważane rozwiązania:**
+  Dwa mechanizmy warunkowania obrazem (z zachowaniem `scheduler=ddim` oraz 4 promptów z Meetingu 2, po 110 obrazów generowanych cyklicznie z 15 zdjęć treningowych):
+  1. **`img2img` (zaszumianie reprezentacji latent zdjęcia):** `strength ∈ {0.3, 0.5, 0.7, 0.9}` (`9, 15, 21, 27` kroków odszumiania).
+  2. **`IP-Adapter` (warunkowanie embeddingiem obrazu CLIP):** `ip_adapter_scale ∈ {0.3, 0.5, 0.7, 1.0}` (`30` kroków od szumu).
+- **Decyzja i jej uzasadnienie:**
+  Przeprowadzono pełne 4-punktowe badania obu parametrów, porównano wygenerowane obrazy ze zdjęciami źródłowymi ([`evidence/m3_proximity_grid.png`](evidence/m3_proximity_grid.png)) i wybrano najlepsze warianty walidacyjne obu metod do weryfikacji testowej: **`m3-strength-0.9`** (`78.0%` val) oraz **`m3-ip-0.3`** (`74.0%` val) — w obu przypadkach ustawienia najsłabiej wiążące generację z oryginałem.
+- **Wynik:**
+  - Obie krzywe walidacyjne ([`evidence/m3_sweeps.png`](evidence/m3_sweeps.png)) wykazały tę samą zależność:
+    - W `img2img` wynik **rośnie wraz z oddalaniem się od oryginału**: `72.0%` (`0.3`) → `76.0%` (`0.5`) → `77.0%` (`0.7`) → **`78.0%`** (`0.9`). Przy niskim `strength` (`0.3–0.5`) model powiela identyczny kadr, gładkie tła studyjne, a nawet **znaki wodne fotografów (`©Chanan` w `m3-strength-0.3-0005`, `Helms` w `#2`/`#17`)**.
+    - W `IP-Adapter` wynik **spada wraz ze wzrostem siły obrazu referencyjnego**: **`74.0%`** (`0.3`) → `73.0%` (`0.5`) → `71.0%` (`0.7`) → `71.0%` (`1.0`, przy `3/110` blokadach NSFW). Wysoka skala (`0.7–1.0`) tłumi scenerię z promptu i sprowadza generację z powrotem do sztywnych profili studyjnych (`m3-ip-1.0-0019`).
+  - Na zbiorze testowym ([`evidence/m3_test_vs_m1_m2.png`](evidence/m3_test_vs_m1_m2.png)): `m3-strength-0.9` osiągnął **`76.0% ± 2.8%`** (F1 `0.8917`), a `m3-ip-0.3` **`75.3% ± 3.0%`** (F1 `0.8864`). Błędy Bengala spadły nieznacznie (`21 → 19`), ale oba podejścia ustąpiły czystemu T2I z Meetingu 2 (`77.3%`, F1 `0.8951`).
+- **Wniosek:**
+  Silne kotwiczenie w 15 zdjęciach treningowych zawęża zmienność póz i kadrów. Wynik ten postawił pytanie rozstrzygające dla Meetingu 4: czy głównym ograniczeniem tych 15 zdjęć były ich studyjne tła, czy sama niewielka liczba kotów i póz?
+
+---
+
+## Cykl 5 (Meeting 4): Edycja zdjęć treningowych — nowe koty czy nowe tła?
+
+- **Problem:**
+  Czy zachowanie oryginalnych pikseli prawdziwych kotów przy jednoczesnej wymianie samego tła (`inpaint`) lub rozszerzeniu kadru (`outpaint`) wystarczy do uzyskania wyników porównywalnych z generacją nowych kotów w T2I?
+- **Rozważane rozwiązania:**
+  1. **Inpainting tła (`--mode inpaint`, `scheduler=ddim`, 14 zdjęć źródłowych — `Egyptian_Mau_165` pominięte automatycznie z powodu pustej maski kota w adnotacji trimap):**
+     - `m4-background-one`: **1 stałe tło** (*drewniana ławka w parku z jesiennymi liśćmi*) — eksperyment kontrolny badający podatność na uczenie skrótów (shortcut learning).
+     - `m4-backgrounds`: **6 zróżnicowanych teł** domowych i plenerowych (podłoga, trawa, sofa, parapet, dywan, taras).
+  2. **Outpainting (`--mode outpaint`, `scheduler=ddim`, 15 zdjęć źródłowych, 6 scen):**
+     - Badanie skali oddalenia kadru: `1.25x` (`m4-outpaint-1.25`), `1.5x` (`m4-outpaint-1.5`), `2.0x` (`m4-outpaint-2.0`).
+- **Decyzja i jej uzasadnienie:**
+  Porównano wariant 1-scenowy z 6-scenowym, aby wyizolować efekt korelacji tła z etykietą klasy, oraz przebadano wpływ skali obiektu w wycinku `224×224`. Do testu wybrano najlepsze konfiguracje walidacyjne obu trybów: **`m4-backgrounds`** (`71.0%` val) i **`m4-outpaint-1.25`** (`67.0%` val).
+- **Wynik ([`evidence/m4_val_comparison.png`](evidence/m4_val_comparison.png), [`evidence/m4_failure_examples.png`](evidence/m4_failure_examples.png)):**
+  1. **Efekt skrótu pojedynczego tła (`m4-background-one`):** Recall walidacyjny wyniósł jedynie **`67.0%`** (poziom zwykłego oversamplingu), przy spadku Macro-F1 z `0.8905` do `0.8788` — model powiązał pomarańczowe liście z etykietą Egyptian Mau. Zastosowanie 6 różnych teł (`m4-backgrounds`) wyeliminowało ten skrót i podniosło recall do `71.0%` val / **`73.3% ± 5.3%` test**, jednak Macro-F1 na teście (`0.8761`) pozostało niższe niż dla zwykłego oversamplingu (`0.8798`). Na trudnych kadrach model domalowywał **drugi cętkowany tułów** (`m4-backgrounds-0007`) lub przenosił monochromatyczną tonację kota na otoczenie (`0018`).
+  2. **Regresja w trybie outpainting:** Recall walidacyjny spadał monotonicznie ze skalą (`67.0% → 65.0% → 62.0%`), a na zbiorze testowym `m4-outpaint-1.25` uzyskał **`66.7% ± 4.7%`** — **o `2.0 pp` mniej niż oversampling (`68.7%`) i o `4.0 pp` mniej niż klasyczna augmentacja (`70.7%`)**. Pomniejszenie zdjęcia zredukowało liczbę pikseli cętek w oknie `224×224`, a wokół gładkich portretów studyjnych model SD Inpainting domalowywał **ozdobne ramki obrazów** (`m4-outpaint-1.25-0004`, `m4-outpaint-2.0-0007`).
+- **Wniosek:**
+  Wymiana samego otoczenia wokół tych samych 14 kotów nie zastępuje syntezy nowych osobników, a pomniejszanie kota w outpaintingu pogarsza działanie klasyfikatora poniżej poziomu metod klasycznych. Sieć potrzebuje nowych kotów, póz i kątów widzenia.
+
+---
+
+## Cykl 6 (Final Comparison): Weryfikacja na zbiorze testowym i rekomendacja końcowa
+
+- **Problem:**
+  Czy hierarchia metod ustalona na zbiorze walidacyjnym (`160` zdjęć) utrzymuje się na niezależnym zbiorze testowym (`240` zdjęć), jak rozkładają się zyski na poszczególnych seedach i jaki jest koszt praktyczny generacji?
+- **Decyzja i jej uzasadnienie:**
+  Zestawiono wszystkie 8 zamrożonych przebiegów testowych z Meetings 1–4, wyznaczono sparowane różnice względem `m1-oversample` oraz `m1-augment` dla każdego z 5 seedów oraz podsumowano czasy GPU i blokady filtra NSFW z plików `manifest.jsonl`.
 - **Wynik ([`evidence/final_test_comparison.png`](evidence/final_test_comparison.png)):**
-  - **Ranking z walidacji utrzymał się w 100% na zbiorze testowym (co do jednej pozycji!):**
-    1. **`m2-scheduler-ddim` (T2I):** `77.3% ± 2.8%` Mau recall | `0.8951` Macro-F1 (**`+8.7 pp` `[+3.3, +13.3]`** vs oversample — wygrana na **5/5 seedach**; **`+6.7 pp` `[0.0, +13.3]`** vs augment)
+  - **Kolejność metod z walidacji utrzymała się w 100% na zbiorze testowym:**
+    1. **`m2-scheduler-ddim` (T2I):** `77.3% ± 2.8%` Mau recall | `0.8951` Macro-F1 (**`+8.7 pp` `[+3.3, +13.3]`** vs oversample — poprawa na **5/5 seedach**; **`+6.7 pp` `[0.0, +13.3]`** vs augment)
     2. `m3-strength-0.9` (`img2img`): `76.0% ± 2.8%` | `0.8917` F1 (`+7.3 pp` vs oversample)
     3. `m3-ip-0.3` (`IP-Adapter`): `75.3% ± 3.0%` | `0.8864` F1 (`+6.7 pp` vs oversample)
-    4. `m4-backgrounds` (`inpaint 6 scen`): `73.3% ± 5.3%` | `0.8761` F1 (`+4.7 pp` vs oversample, niższe F1)
+    4. `m4-backgrounds` (`inpaint 6 scen`): `73.3% ± 5.3%` | `0.8761` F1 (`+4.7 pp` vs oversample, spadek F1)
     5. `m1-augment` (klasyczna augmentacja): `70.7% ± 5.5%` | `0.8789` F1
     6. `m1-oversample` (powielanie): `68.7% ± 1.8%` | `0.8798` F1
-    7. `m4-outpaint-1.25` (`outpaint`): `66.7% ± 4.7%` | `0.8745` F1 (`−2.0 pp` vs oversample — regresja!)
+    7. `m4-outpaint-1.25` (`outpaint`): `66.7% ± 4.7%` | `0.8745` F1 (`−2.0 pp` vs oversample)
     8. `m1-real` (niezbalansowany): `50.7% ± 8.0%` | `0.8576` F1
-  - **Koszt generacji:** Tylko **`5.4–6.0 minut`** na pulę 110 obrazów na laptopowym RTX 4060 (`~3.26 GB` VRAM), przy minimalnym odsetku fałszywych blokad NSFW (`0–2%`; `1/110` w `m2-scheduler-ddim`).
-- **Wniosek końcowy i rekomendacja inżynierska:**
-  **UŻYĆ (USE) nieuwarunkowanej generacji Text-to-Image (`m2-scheduler-ddim`) połączonej z celowaną korektą promptu** — usunięciem słów `"bronze"` oraz `"tabby"` i dodaniem `"rosettes, marbled pattern, stripes"` do negative promptu, aby zredukować pozostałe 21 błędów na klasie Bengal dokładnie tak, jak zredukowaliśmy o połowę błędy na klasie Russian Blue (`16 → 8`).
+  - **Koszt obliczeniowy:** `5.4–6.0 minut` na pulę 110 obrazów na GPU RTX 4060 Laptop (`~3.26 GB` VRAM), przy `0–2%` odrzutów filtra NSFW (`1/110` w `m2-scheduler-ddim`).
+- **Wniosek i rekomendacja:**
+  Rekomendowane jest **zastosowanie (USE) nieuwarunkowanej generacji Text-to-Image (`m2-scheduler-ddim`) połączonej z korektą promptów** — usunięciem określeń `"bronze"` oraz `"tabby"` i dodaniem `"rosettes, marbled pattern, stripes"` do negative promptu w celu redukcji pozostałych 21 pomyłek z klasą Bengal.
 
 ---
 
 ## Zestawienie Zbiorcze: Co Pomogło vs. Co Nie Przyniosło Efektu
 
-| Działanie / Eksperyment | Efekt na Recall Mau / Macro-F1 | Dlaczego zadziałało lub nie zadziałało? |
+| Eksperyment / Zmiana | Wpływ na Recall Mau / Macro-F1 | Wyjaśnienie przyczynowe |
 | :--- | :--- | :--- |
-| **Oversampling (`m1-oversample`)** | **Pomogło silnie** (`50.7% → 68.7%` test) | Wyrównało wagę klasy mniejszościowej w funkcji straty (`15 → 70` próbek). |
-| **`m1-augment` v1 (z `hue=0.05` i `fill=0`)** | **Brak efektu** nad oversample (`+2.0 pp`, w granicach szumu) | `train.py` już robił `Crop+Flip+ColorJitter`; drugi `ColorJitter(hue)` psuł barwę sierści, a obrót tworzył czarne rogi. |
-| **Korekta do `m1-augment-v2` (`fill=128`, bez `hue`)** | **Pomogło umiarkowanie** (`69% → 72%` val, SD `6.5% → 2.7%`) | Wyeliminowało artefakty koloru i rogów, ale utknęło na suficie tych samych 15 kotów. |
-| **4 bogate prompty (`"bronze"`, `"tabby"`) vs 1 prosty** | **Nie pomogło** (`78.0%` vs `79.0%` val) | Słowa `"bronze"` i `"tabby"` wywołały w SD 1.5 rozety Bengala (`#0001`) i pasy zebry (`#0018`). |
-| **Wysokie prowadzenie `CFG=15`** | **Zaszkodziło** (`78.0% → 75.0%` val) | Przesycony kontrast CGI oddalił obrazy od naturalnych zdjęć; słowo `"Egyptian"` domalowało piramidy (`#0003`). |
-| **Niskie `CFG=2`** | **Pozorny sukces / ukryta szkoda** (`82%` Mau, ale Bengal `-6 pp`) | Dryf rasy (długowłose/rude koty `#0016`) poszerzył klasę Mau kosztem precyzji na Bengalu. |
-| **Zmiana samplera na `DDIM` (`CFG=7.5, 30 kroków`)** | **Najlepszy wynik** (`82.0%` val, **`77.3%` test**, F1 **`0.8951`**) | Dostarczył nowe koty i pozy bez psucia klas sąsiednich; zbił błędy Russian Blue o połowę (`16 → 8`). |
-| **Silne warunkowanie zdjęciem (`img2img 0.3`, `IP 1.0`)** | **Słaby efekt** (`72%` / `71%` val vs `82%` T2I) | Kopiowało 15 kadrów, studyjne tła i podpisy fotografów (`©Chanan`), dławiąc różnorodność póz. |
-| **Inpainting na 1 stałym tle (`m4-background-one`)** | **Brak efektu** (`67.0%` val, spadek F1 do `0.8788`) | Wywołało efekt *Clever Hans* — sieć skojarzyła pomarańczowe liście z rasą Mau. |
-| **Inpainting na 6 tłach (`m4-backgrounds`)** | **Częściowa poprawa** (`71.0%` val / `73.3%` test, ale F1 `0.8761`) | Usunęło skrót tła, ale 14 tych samych kotów nie zastąpiło nowych osobników i póz z T2I. |
-| **Outpainting `1.25x–2.0x`** | **Zaszkodziło** (`66.7%` test — **gorzej niż oversampling!**) | Zmniejszyło liczbę pikseli kota w wycinku `224×224` i domalowało ozdobne ramki wokół zdjęć studyjnych (`#0004`, `#0007`). |
+| **Oversampling (`m1-oversample`)** | **Wyraźna poprawa** (`50.7% → 68.7%` test) | Wyrównanie udziału klasy mniejszościowej w funkcji straty (`15 → 70` próbek). |
+| **`m1-augment` v1 (`hue=0.05`, `fill=0`)** | **Brak istotnego efektu** (`+2.0 pp` nad oversample) | Podwójny `ColorJitter` z przesunięciem odcienia `hue` oraz czarne narożniki po rotacji. |
+| **`m1-augment-v2` (`fill=128`, bez `hue`)** | **Umiarkowana poprawa** (`69% → 72%` val, SD `6.5% → 2.7%`) | Usunięcie artefaktów barwnych i brzegowych; sufit wynikający z powielania tych samych 15 kotów. |
+| **4 rozbudowane prompty vs 1 prosty** | **Brak poprawy** (`78.0%` vs `79.0%` val) | Słowa `"bronze"` i `"tabby"` wywołały w SD 1.5 rozety Bengala (`#0001`) oraz pasy zebry (`#0018`). |
+| **Wysoka skala `CFG=15`** | **Pogorszenie** (`78.0% → 75.0%` val) | Przesycony kontrast CGI zwiększył lukę domenową; token `"Egyptian"` wywołał piramidy w tle (`#0003`). |
+| **Niska skala `CFG=2`** | **Ukryta degradacja** (`82%` Mau, ale Bengal `-6 pp`) | Dryf rasy (długowłose/brązowe koty `#0016`) poszerzył klasę Mau kosztem precyzji na Bengalu. |
+| **Sampler `DDIM` (`CFG=7.5, 30 kroków`)** | **Najlepszy wynik** (`82.0%` val, **`77.3%` test**, F1 **`0.8951`**) | Nowe pozy i osobniki bez degradacji klas sąsiednich; spadek pomyłek z Russian Blue o połowę (`16 → 8`). |
+| **Bliskie warunkowanie (`img2img 0.3`, `IP 1.0`)** | **Słabszy efekt** (`72%` / `71%` val vs `82%` T2I) | Powielanie 15 studyjnych kadrów, teł i znaków wodnych (`©Chanan`), ograniczające zmienność póz. |
+| **Inpainting na 1 stałym tle (`m4-background-one`)** | **Brak efektu** (`67.0%` val, spadek F1 do `0.8788`) | Wyuczenie skrótu tła (skojarzenie jesiennych liści z klasą Egyptian Mau). |
+| **Inpainting na 6 tłach (`m4-backgrounds`)** | **Częściowa poprawa** (`71.0%` val / `73.3%` test, F1 `0.8761`) | Usunięcie skrótu pojedynczego tła, ale brak nowych póz i osobników ogranicza wynik końcowy. |
+| **Outpainting `1.25x–2.0x`** | **Regresja** (`66.7%` test — poniżej oversamplingu) | Mniejszy udział pikseli kota w oknie `224×224` oraz artefakty ramek obrazów wokół zdjęć studyjnych (`#0004`, `#0007`). |
